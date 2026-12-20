@@ -39,10 +39,110 @@
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/api/Api.kt"
       ],
       "description": "Public types (AppleTv, ServiceRecord, RemoteControl, NowPlayingSource, PairingSession, enums) and HearthCore factories; each factory body is owned by one protocol package."
+    },
+    "app_shell": {
+      "files": [
+        "app/build.gradle.kts",
+        "app/proguard-rules.pro",
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/java/com/fearmikey/hearthremote/HearthRemoteApp.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/MainActivity.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/AppRoot.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/theme/Theme.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/common/Common.kt",
+        "app/src/main/res/values/themes.xml",
+        "app/src/main/res/values-night/themes.xml",
+        "app/src/main/res/values/colors.xml",
+        "app/src/main/res/values-night/colors.xml",
+        "app/src/main/res/drawable/ic_launcher_foreground.xml",
+        "app/src/main/res/drawable/ic_launcher_background.xml",
+        "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+        "app/src/main/res/mipmap-anydpi/ic_launcher_round.xml",
+        "app/src/main/res/xml/backup_rules.xml",
+        "app/src/main/res/xml/data_extraction_rules.xml",
+        "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values/strings_common.xml",
+        "app/src/main/res/values/strings_app.xml"
+      ],
+      "description": "Single activity (portrait; splash via core-splashscreen Theme.HearthRemote.Starting; edge-to-edge with bar icons following the app theme; splash night mode synced via UiModeManager). AppContainer (manual DI: DeviceStore, NsdDiscovery, merged entries StateFlow, clientName). AppRoot: hand-rolled back stack (home, settings, pair:<id>, pairnp:<id>, remote:<id>) with SaveableStateHolder; activity-scoped PairingViewModel/RemoteViewModel reset when their screen leaves (not on recreation). MainActivity.onKeyDown/onKeyUp route volume keys through VolumeKeyBridge while the remote screen sets a handler. Theme: full M3 tonal palettes around ember #B5541B (primaryContainer) with amber tertiary, light + dark, pureBlack(), StatusPalette, AppShapes, SemiBold typography, dynamic color option. Provisional adaptive icon (remote with a flame in its touch area; owner picks the final icon later)."
+    },
+    "app_data": {
+      "files": [
+        "app/src/main/java/com/fearmikey/hearthremote/data/Settings.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/data/SavedDevice.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/data/DeviceStore.kt"
+      ],
+      "description": "SharedPreferences \"hearth\" (excluded from backup and device transfer). AppSettings (themeMode, dynamicColor, pureBlack, haptics, volumeKeys, keepScreenOn, swipeMode TOUCH/ARROWS, padMode TOUCHPAD/DPAD, setupGuideShown, setupBannerDismissed, nowPlayingHintDismissed, showDemoDevice) as flat \"setting.*\" keys via SettingsCodec (malformed values fall back to defaults). SavedDevice (id, name, host, ports, model, companion/AirPlay credentials as pyatv-format HapCredentials strings, customName, manual) stored one per key \"device:<id>\" as URL-encoded \"|\"-joined v1 record via DeviceCodec. DeviceStore exposes devices/settings StateFlows; forget() deletes both credential sets."
+    },
+    "app_tv": {
+      "files": [
+        "app/src/main/java/com/fearmikey/hearthremote/tv/TvBackend.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/tv/CoreErrors.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/tv/DeviceList.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/tv/NsdDiscovery.kt",
+        "app/src/debug/java/com/fearmikey/hearthremote/tv/Simulators.kt",
+        "app/src/debug/java/com/fearmikey/hearthremote/tv/sim/DemoAppleTv.kt",
+        "app/src/release/java/com/fearmikey/hearthremote/tv/Simulators.kt"
+      ],
+      "description": "TvBackend seam over the four HearthCore session factories; backendFor(host) returns the debug simulator for demo-apple-tv.invalid, else HearthCoreBackend. classifyError(Throwable, duringPairVerify) maps NotImplementedError, PairingException TLV codes (2 auth, 3/5/6/7 busy, 4 max peers), socket errors and coroutine timeouts to CoreError (one friendly string each). NsdDiscovery: NsdManager discovery of _companion-link._tcp + _airplay._tcp, resolve via registerServiceInfoCallback (API 34+) or a serialized resolveService queue, records -> mergeRecordsSafely (HearthCore.mergeRecords, falling back to fallbackMerge by instance name while the core throws). buildDeviceList matches saved devices to discovered TVs by id then host (takes the new address), filters to controllable Apple TVs (Companion port, AppleTV model), sorts paired first. Debug DemoAppleTv implements PairingSession (PIN 1111, wrong PIN -> PairingException tlv 2), RemoteControl (logs to logcat tag DemoAppleTv, power, apps, keyboard focus on launching Search / cleared by MENU) and NowPlayingSource (self-advancing playlist with position+rate, generated PNG artwork, seek). Release Simulators is an empty stub."
+    },
+    "app_pairing": {
+      "files": [
+        "app/src/main/java/com/fearmikey/hearthremote/pairing/PairingViewModel.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/pairing/PairingScreen.kt"
+      ],
+      "description": "Wizard: step 1 Companion (begin -> 4-digit PIN -> finish -> SavedDevice with companionCredentials), step 2 optional AirPlay \"Show what's playing\" (intro with Pair / Skip; standalone mode from the remote/settings with Not now). Wrong PIN, busy, unreachable, timeout and not-available errors show a message and Try again (new session, TV shows a new PIN). 30 s timeout per call. Debug builds show the demo PIN hint."
+    },
+    "app_remote": {
+      "files": [
+        "app/src/main/java/com/fearmikey/hearthremote/remote/RemoteViewModel.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/remote/RemoteLogic.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/RemoteScreen.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/NowPlayingCard.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/ControlPad.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/RemoteSheets.kt"
+      ],
+      "description": "RemoteViewModel: connectRemote with saved credentials (20 s timeout), then connectNowPlaying in parallel when AirPlay credentials exist; RemoteStatus Connecting/Connected/NotPaired/Failed(CoreError) with Reconnect; power/keyboard/nowPlaying flows; artwork via artwork(600) decoded to ImageBitmap per artworkId; ordered touch channel; debounced setText; command failures as snackbar events. Screen: now-playing card (artwork, title, artist/app, prev/play-pause/next, scrubber extrapolated with rate, seek on release) or a dismissible \"See what's playing\" nudge; Touchpad (touch slop -> DOWN/MOVE/UP in a 1000x1000 pad, or one arrow per swipe in ARROWS mode; tap -> SELECT) / D-pad toggle; buttons Back (MENU), Home (long-press HOLD), Play/Pause, Controls (CONTROL_CENTER), Volume -/+, Apps sheet (searchable grid, launch), Keyboard sheet (auto-opens when the TV focuses a field). Power toggle in the top bar. Haptics, volume keys and keep-screen-on follow settings. RemoteLogic: padPoint, classifySwipe, isTap, extrapolatePosition, progressFraction, formatTime, volumeKeyToRemote, filterApps."
+    },
+    "app_home_settings": {
+      "files": [
+        "app/src/main/java/com/fearmikey/hearthremote/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/setup/SetupGuide.kt"
+      ],
+      "description": "Home: saved + discovered TVs (cards with model, Online/Offline/Not seen and Paired/Not paired chips), pull to refresh / Scan again, Add by address dialog (host + optional ports, defaults 49153/7000), empty state with mDNS/VLAN help, first-run setup guide (live On/Off for ACCESS_LOCAL_NETWORK on API 37+, Allow -> system prompt or app settings after denials) re-openable from the menu, dismissible Finish setup banner. Discovery runs only while home is started and local network access is granted (Android 17 shows a device picker otherwise). Settings: theme mode, dynamic color, pure black, haptics, volume keys, keep screen on, swipe mode, devices (rename locally, pair now playing, forget with confirmation), debug-only Show Demo Apple TV, about (version, GPL-3.0-or-later, not affiliated with Apple, source link)."
     }
   },
-  "tests": {
-    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials"
+  "data_flow_pattern": "NsdManager (NsdDiscovery) -> ServiceRecord list -> HearthCore.mergeRecords (fallbackMerge while unimplemented) -> AppleTv list; combined with DeviceStore.devices (+ debug demo TV) in AppContainer.entries via buildDeviceList -> HomeScreen. Pairing: PairingViewModel -> backendFor(host).companionPairing/airPlayPairing -> PairingSession.begin/finish -> HapCredentials.serialize() -> DeviceStore. Remote: RemoteViewModel -> backendFor(host).connectRemote/connectNowPlaying with HapCredentials.parse -> StateFlows (connectionState, power, keyboard, nowPlaying) -> Compose; user input -> RemoteControl/NowPlayingSource suspend calls. Every core call is wrapped and classified with classifyError (never crashes, NotImplementedError -> friendly \"not available\").",
+  "core_entry_points": {
+    "HearthCore.companionPairing": "pairing/PairingViewModel.kt (via tv/TvBackend.kt HearthCoreBackend)",
+    "HearthCore.airPlayPairing": "pairing/PairingViewModel.kt (via HearthCoreBackend)",
+    "HearthCore.connectRemote": "remote/RemoteViewModel.kt connect() (via HearthCoreBackend)",
+    "HearthCore.connectNowPlaying": "remote/RemoteViewModel.kt connectNowPlaying() (via HearthCoreBackend)",
+    "HearthCore.mergeRecords": "tv/DeviceList.kt mergeRecordsSafely(), called by tv/NsdDiscovery.kt"
   },
-  "known_gaps_and_stubs": []
+  "feature_map": {
+    "discovery": "tv/NsdDiscovery.kt, tv/DeviceList.kt, ui/home/HomeScreen.kt",
+    "add_by_address": "ui/home/HomeScreen.kt AddByAddressDialog, tv/DeviceList.kt normalizeHost/parsePort",
+    "setup_guide_local_network_permission": "ui/setup/SetupGuide.kt, ui/home/HomeScreen.kt (banner, auto-open once)",
+    "pairing_wizard": "pairing/PairingViewModel.kt, ui/pairing/PairingScreen.kt",
+    "remote_buttons_touchpad_dpad": "ui/remote/RemoteScreen.kt, ui/remote/ControlPad.kt, remote/RemoteLogic.kt",
+    "now_playing_scrubber": "ui/remote/NowPlayingCard.kt, remote/RemoteViewModel.kt",
+    "apps_launcher": "ui/remote/RemoteSheets.kt AppsSheet, RemoteViewModel.loadApps/launch",
+    "keyboard": "ui/remote/RemoteSheets.kt KeyboardSheet, RemoteViewModel.setText/clearText",
+    "volume_keys": "MainActivity.kt VolumeKeyBridge + onKeyDown/onKeyUp, RemoteScreen.kt",
+    "haptics_keep_screen_on": "ui/remote/RemoteScreen.kt",
+    "settings_and_device_management": "ui/settings/SettingsScreen.kt, data/DeviceStore.kt",
+    "theme": "ui/theme/Theme.kt, MainActivity.kt",
+    "debug_demo_apple_tv": "app/src/debug/.../tv/Simulators.kt, tv/sim/DemoAppleTv.kt (release: empty stub)"
+  },
+  "tests": {
+    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials",
+    "unit_app": "app/src/test/java/com/fearmikey/hearthremote/: DataCodecTest (settings/device codecs, malformed input), DeviceListTest (fallback merge, Apple TV filter, saved/discovered matching, host/port parsing, service types, model names), RemoteLogicTest (pad mapping, swipe/tap, progress extrapolation, time format, volume keys, app filter, back stack, PIN sanitizing), CoreErrorsTest (NotImplementedError, TLV codes, socket errors, coroutine timeout). 24 tests."
+  },
+  "known_gaps_and_stubs": [
+    "app: tested only against the in-app Demo Apple TV on the Android 17 emulator; the real HearthCore factories (companion, AirPlay, now playing, mergeRecords) were NotImplemented on the app branch, so real-TV pairing/remote/now playing show the \"not available\" error until the protocol branches merge.",
+    "app: NsdManager discovery on a real network not exercised (the emulator has no Apple TV); fallbackMerge ids (\"deviceid\" or \"name:<instance>\") may differ from the core merge ids, saved devices then still match by host.",
+    "app: launcher icon is provisional; the owner picks the final icon from concepts."
+  ]
 }
