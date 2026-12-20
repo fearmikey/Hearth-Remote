@@ -2,6 +2,7 @@ package com.fearmikey.hearthremote
 
 import com.fearmikey.hearthremote.core.hap.PairingException
 import com.fearmikey.hearthremote.tv.CoreError
+import com.fearmikey.hearthremote.tv.classifyAirPlayError
 import com.fearmikey.hearthremote.tv.classifyError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -44,5 +45,13 @@ class CoreErrorsTest {
     fun coroutineTimeoutIsTimeout() {
         val t = runCatching { runBlocking { withTimeout(10) { delay(1000) } } }.exceptionOrNull()!!
         assertEquals(CoreError.TIMEOUT, classifyError(t))
+    }
+
+    @Test
+    fun airPlayRefusedMeansAirPlayOff() {
+        assertEquals(CoreError.AIRPLAY_OFF, classifyAirPlayError(java.net.ConnectException("ECONNREFUSED")))
+        assertEquals(CoreError.AIRPLAY_OFF, classifyError(com.fearmikey.hearthremote.tv.AirPlayNotAnnouncedException()))
+        assertEquals(CoreError.UNREACHABLE, classifyError(java.net.ConnectException("ECONNREFUSED")))
+        assertEquals(CoreError.TIMEOUT, classifyAirPlayError(java.net.SocketTimeoutException()))
     }
 }

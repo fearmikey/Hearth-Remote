@@ -24,6 +24,8 @@ enum class CoreError {
     NOT_PAIRED,
     /** The connection dropped. */
     CONNECTION_LOST,
+    /** The TV's AirPlay port is closed or not announced: AirPlay is turned off on the TV. */
+    AIRPLAY_OFF,
     UNKNOWN,
 }
 
@@ -46,6 +48,7 @@ fun classifyError(t: Throwable, duringPairVerify: Boolean = false): CoreError {
     while (cur != null && seen.add(cur)) {
         when (cur) {
             is NotImplementedError -> return CoreError.NOT_AVAILABLE
+            is AirPlayNotAnnouncedException -> return CoreError.AIRPLAY_OFF
             is TimeoutCancellationException, is SocketTimeoutException -> return CoreError.TIMEOUT
             is ConnectException, is NoRouteToHostException, is UnknownHostException, is PortUnreachableException ->
                 return CoreError.UNREACHABLE
@@ -77,3 +80,13 @@ private fun classifyPairing(e: PairingException, verify: Boolean): CoreError = w
         }
     }
 }
+
+/**
+ * Error for an AirPlay (now playing) step. A refused or unannounced AirPlay port on a TV whose
+ * remote connection works means AirPlay is turned off in the TV's settings.
+ */
+fun classifyAirPlayError(t: Throwable, duringPairVerify: Boolean = false): CoreError =
+    classifyError(t, duringPairVerify).let { if (it == CoreError.UNREACHABLE) CoreError.AIRPLAY_OFF else it }
+
+/** Thrown when discovery sees the TV but no `_airplay._tcp` record (AirPlay off). */
+class AirPlayNotAnnouncedException : Exception("Apple TV does not announce AirPlay")

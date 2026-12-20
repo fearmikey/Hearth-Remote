@@ -1,5 +1,10 @@
 package com.fearmikey.hearthremote.pairing
 
+import com.fearmikey.hearthremote.tv.AirPlayNotAnnouncedException
+import com.fearmikey.hearthremote.tv.classifyAirPlayError
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -98,12 +103,16 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun begin(step: PairStep) {
-        val e = entry ?: return
+        val first = entry ?: return
         job?.cancel()
         closeSession()
         _state.update { it.copy(step = step, phase = PairPhase.STARTING, error = null) }
         job = viewModelScope.launch {
+            // Latest discovery data (the AirPlay record may have arrived since the wizard opened).
+            var e = container.entry(first.id) ?: first
             try {
+                if (step == PairStep.AIRPLAY) e = awaitAirPlay(e)
+                entry = e
                 val backend = backendFor(e.host)
                 val s = if (step == PairStep.COMPANION) {
                     backend.companionPairing(e.host, e.companionPort ?: DEFAULT_COMPANION_PORT, container.clientName)
@@ -116,7 +125,7 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: Throwable) {
                 val port = if (step == PairStep.COMPANION) e.companionPort ?: DEFAULT_COMPANION_PORT else e.airPlayPort ?: DEFAULT_AIRPLAY_PORT
                 android.util.Log.w("HearthRemote", "pairing $step: begin at ${e.host}:$port failed", t)
-                fail(t)
+                fail(t, step)
             }
         }
     }
@@ -137,13 +146,26 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
                         it.copy(step = if (it.airPlayAvailable) PairStep.AIRPLAY_INTRO else PairStep.DONE, phase = PairPhase.IDLE)
                     }
                 } else {
-                    container.store.update(e.id) { it.copy(airPlayCredentials = creds.serialize()) }
+                    container.store.update(e.id) { it.copy(airPlayCredentials = creds.serialize(), airPlayPort = e.airPlayPort ?: it.airPlayPort) }
                     _state.update { it.copy(step = PairStep.DONE, phase = PairPhase.IDLE) }
                 }
             } catch (t: Throwable) {
-                fail(t)
+                fail(t, step)
             }
         }
+    }
+
+    /**
+     * For a TV discovery can see, waits briefly for its `_airplay._tcp` record. None means AirPlay is
+     * off on the TV, so this fails with a clear message instead of trying a closed default port.
+     * Manual and currently unseen TVs use the saved or default port.
+     */
+    private suspend fun awaitAirPlay(e: TvEntry): TvEntry {
+        if (e.airPlayPort != null || e.manual || !e.online) return e
+        val found = withTimeoutOrNull(AIRPLAY_WAIT_MS) {
+            container.entries.map { list -> list.firstOrNull { it.id == e.id } }.first { it?.airPlayPort != null }
+        }
+        return found ?: throw AirPlayNotAnnouncedException()
     }
 
     private fun saveCompanion(e: TvEntry, creds: HapCredentials) {
@@ -164,10 +186,11 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private fun fail(t: Throwable) {
+    private fun fail(t: Throwable, step: PairStep) {
         if (t is CancellationException && t !is TimeoutCancellationException) throw t
         closeSession()
-        _state.update { it.copy(phase = PairPhase.FAILED, error = classifyError(t)) }
+        val error = if (step == PairStep.COMPANION) classifyError(t) else classifyAirPlayError(t)
+        _state.update { it.copy(phase = PairPhase.FAILED, error = error) }
     }
 
     private fun closeSession() {
@@ -189,5 +212,6 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TIMEOUT_MS = 30_000L
+        const val AIRPLAY_WAIT_MS = 4_000L
     }
 }

@@ -24,6 +24,7 @@ import com.fearmikey.hearthremote.tv.CoreError
 import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
 import com.fearmikey.hearthremote.tv.DEFAULT_COMPANION_PORT
 import com.fearmikey.hearthremote.tv.backendFor
+import com.fearmikey.hearthremote.tv.classifyAirPlayError
 import com.fearmikey.hearthremote.tv.classifyError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -276,7 +277,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         } catch (t: Throwable) {
             if (t is CancellationException && t !is TimeoutCancellationException) throw t
             android.util.Log.w("HearthRemote", "now playing connect failed", t)
-            _npStatus.value = NowPlayingStatus.Failed(classifyError(t, duringPairVerify = true))
+            _npStatus.value = NowPlayingStatus.Failed(classifyAirPlayError(t, duringPairVerify = true))
             return
         }
         source.value = s

@@ -23,5 +23,6 @@
     <string name="error_timeout">The Apple TV didn\'t answer in time.</string>
     <string name="error_not_paired">The Apple TV no longer accepts this phone. Pair it again.</string>
     <string name="error_connection_lost">The connection to the Apple TV was lost.</string>
+    <string name="error_airplay_off">AirPlay is turned off on this Apple TV. Turn it on in the TV\'s Settings → AirPlay and HomeKit, then try again.</string>
     <string name="error_unknown">Something went wrong talking to the Apple TV.</string>
 </resources>

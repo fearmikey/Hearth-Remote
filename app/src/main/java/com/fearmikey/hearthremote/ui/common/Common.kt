@@ -290,6 +290,7 @@ fun errorRes(error: CoreError): Int = when (error) {
     CoreError.TIMEOUT -> R.string.error_timeout
     CoreError.NOT_PAIRED -> R.string.error_not_paired
     CoreError.CONNECTION_LOST -> R.string.error_connection_lost
+    CoreError.AIRPLAY_OFF -> R.string.error_airplay_off
     CoreError.UNKNOWN -> R.string.error_unknown
 }
 
