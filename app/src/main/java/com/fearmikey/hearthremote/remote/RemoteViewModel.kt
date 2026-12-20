@@ -200,6 +200,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
             }
         } catch (t: Throwable) {
             if (t is CancellationException && t !is TimeoutCancellationException) throw t
+            android.util.Log.w("HearthRemote", "now playing connect failed", t)
             _npStatus.value = NowPlayingStatus.Failed(classifyError(t, duringPairVerify = true))
             return
         }

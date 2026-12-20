@@ -67,7 +67,8 @@ class MrpNowPlayingSource private constructor(
             Mrp.deviceInfo(clientName, String(credentials.clientId), "18G82", id)
         }
         NowPlayingLog.d("MRP: device info reply type ${info.type}")
-        send(Mrp.setConnectionState())
+        // Socket writes must never run on the caller's thread (Android main thread throws NetworkOnMainThreadException).
+        withContext(Dispatchers.IO) { send(Mrp.setConnectionState()) }
         sendAndReceive { id -> Mrp.clientUpdatesConfig(id) }
         if (!closed.get()) _connectionState.value = ConnectionState.Connected
     }
