@@ -11,8 +11,8 @@ enum class PadMode { TOUCHPAD, DPAD }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    /** Material You colors from the wallpaper (Android 12+) instead of the app's ember palette. */
-    val dynamicColor: Boolean = false,
+    /** On by default: Material You colors from the wallpaper (Android 12+); older devices fall back to the ember palette. */
+    val dynamicColor: Boolean = true,
     /** True black background in dark mode (OLED). */
     val pureBlack: Boolean = false,
     /** Short vibration on remote button presses. */

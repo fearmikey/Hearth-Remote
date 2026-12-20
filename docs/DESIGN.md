@@ -27,7 +27,7 @@ Apple. pyatv's fake Apple TV (`tests/fake_device`) is the test peer.
    (F-Droid scanner) and no protobuf runtime.
 4. Manual add by IP for networks where mDNS doesn't cross VLANs.
 5. minSdk 26, targetSdk 37, Compose + Material 3, same look and settings model as Handy Printer
-   (theme mode, dynamic color, pure black).
+   (theme mode, dynamic color on by default with the ember palette as fallback, pure black).
 
 ## Phases
 1. core crypto/HAP (done), Companion client, AirPlay/MRP now playing, app UI with discovery,
