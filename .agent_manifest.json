@@ -39,10 +39,28 @@
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/api/Api.kt"
       ],
       "description": "Public types (AppleTv, ServiceRecord, RemoteControl, NowPlayingSource, PairingSession, enums) and HearthCore factories; each factory body is owned by one protocol package."
+    },
+    "core_airplay": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Bplist.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Http.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/HapChannel.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/DataStream.kt"
+      ],
+      "description": "AirPlay 2 transport for now playing (modeled on pyatv protocols/airplay + support/http,rtsp + auth/hap_session): binary plist codec byte-identical to plistlib (Bplist), HTTP/RTSP formatting and incremental parsing (HttpCodec, ByteBuf), HAP transport encryption (HapFraming: LE16 length AAD + ChaCha20-Poly1305, 1024-byte blocks, HAP8 nonces) over a blocking socket (HapSocket), data-stream framing (DataStream: 32-byte header, sync/comm + rply, bplist {params:{data}} with varint-prefixed protobufs)."
+    },
+    "core_mrp": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/Protobuf.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/MrpMessages.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/PlayerState.kt"
+      ],
+      "description": "Hand-written protobuf wire codec (ProtoWriter/ProtoMessage: varint, fixed32/64, length-delimited, nested, merge, unknown-field and group skipping; no protoc/runtime, DESIGN decision 3) and the MRP messages needed for now playing (field numbers from pyatv's .proto files): DEVICE_INFO, SET_CONNECTION_STATE, CLIENT_UPDATES_CONFIG, PLAYBACK_QUEUE_REQUEST, SEND_COMMAND seek; decoders for SET_STATE, UPDATE_CONTENT_ITEM, SET_NOW_PLAYING_CLIENT/PLAYER, UPDATE/REMOVE_CLIENT, REMOVE_PLAYER. PlayerStateManager ports pyatv player_state.py (active client -> active/default player) and maps to api.NowPlaying (Cocoa timestamps -> Unix ms, rate, artworkId like pyatv artwork_id)."
     }
   },
   "tests": {
-    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials"
+    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials",
+    "unit_nowplaying": "core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/{ProtobufCodecTest,BplistTest,AirPlayTransportTest,MrpMessagesTest}.kt with golden vectors in core/src/test/resources/golden/nowplaying_vectors.txt printed by tools/fakeatv/golden_vectors.py from pyatv's protobuf classes, plistlib, HAPSession, DataStreamChannel, opack and http formatting; plus player-state merging."
   },
   "known_gaps_and_stubs": []
 }
