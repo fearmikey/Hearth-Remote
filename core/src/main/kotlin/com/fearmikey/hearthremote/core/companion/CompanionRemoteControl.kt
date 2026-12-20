@@ -119,6 +119,7 @@ class CompanionRemoteControl private constructor(
                 ),
             )
             touchBaseNs = System.nanoTime()
+            lastTouchNs = 0L
             request("_touchStart", CompanionMessages.touchStart())
             val localSid = Random.nextLong(0, 1L shl 32)
             val resp = request("_sessionStart", CompanionMessages.sessionStart(localSid))
@@ -167,8 +168,15 @@ class CompanionRemoteControl private constructor(
         request("_mcc", CompanionMessages.mediaControl(CompanionMessages.mediaFor(command)))
     }
 
-    override suspend fun touch(phase: TouchPhase, x: Int, y: Int) {
-        sendEvent("_hidT", CompanionMessages.touchEvent(System.nanoTime() - touchBaseNs, x, y, phase))
+    @Volatile private var lastTouchNs = 0L
+
+    override suspend fun touch(phase: TouchPhase, x: Int, y: Int, eventTimeNanos: Long?) {
+        // Timestamps relative to _touchStart, never going backwards (the TV computes velocity from them).
+        val ns = synchronized(this) {
+            val raw = ((eventTimeNanos ?: System.nanoTime()) - touchBaseNs).coerceAtLeast(0)
+            maxOf(raw, lastTouchNs).also { lastTouchNs = it }
+        }
+        sendEvent("_hidT", CompanionMessages.touchEvent(ns, x, y, phase))
     }
 
     /** Wake is sent as a button release only, like the iOS remote; the TV confirms via SystemStatus. */

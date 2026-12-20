@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.core.api.RemoteKey
-import com.fearmikey.hearthremote.core.api.TouchPhase
 import com.fearmikey.hearthremote.data.SwipeMode
 import com.fearmikey.hearthremote.data.TouchSensitivity
 import com.fearmikey.hearthremote.remote.classifySwipe
@@ -65,7 +64,7 @@ import kotlin.math.abs
 fun Touchpad(
     swipeMode: SwipeMode,
     sensitivity: TouchSensitivity,
-    onTouch: (TouchPhase, Int, Int) -> Unit,
+    onTouch: (PadTouch) -> Unit,
     onArrow: (RemoteKey) -> Unit,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,7 +84,7 @@ fun Touchpad(
             .pointerInput(swipeMode, sensitivity) {
                 val slop = viewConfiguration.touchSlop
                 val mapper = PadTouchMapper(sensitivity.unitsPerDp / density)
-                fun send(events: List<PadTouch>) = events.forEach { onTouch(it.phase, it.x, it.y) }
+                fun send(events: List<PadTouch>) = events.forEach(onTouch)
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
@@ -100,7 +99,7 @@ fun Touchpad(
                         val dy = ch.position.y - start.y
                         if (!ch.pressed) {
                             when {
-                                streaming -> send(mapper.up())
+                                streaming -> send(mapper.up(ch.uptimeMillis))
                                 isTap(dx, dy, ch.uptimeMillis - t0, slop) -> onSelect()
                                 swipeMode == SwipeMode.ARROWS -> classifySwipe(dx, dy, slop * 2)?.let(onArrow)
                             }
@@ -113,9 +112,9 @@ fun Touchpad(
                             if (!streaming && (abs(dx) > slop || abs(dy) > slop)) {
                                 streaming = true
                                 // Start at the touch-down point so the slop distance isn't lost.
-                                send(mapper.down(start.x, start.y))
+                                send(mapper.down(start.x, start.y, t0))
                             }
-                            if (streaming) send(mapper.move(ch.position.x, ch.position.y))
+                            if (streaming) send(mapper.move(ch.position.x, ch.position.y, ch.uptimeMillis))
                         }
                     }
                     finger = null

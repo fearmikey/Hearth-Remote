@@ -28,7 +28,7 @@ data class AppSettings(
     /** Keep the phone screen on while the remote screen is open. */
     val keepScreenOn: Boolean = true,
     val swipeMode: SwipeMode = SwipeMode.TOUCH,
-    val touchSensitivity: TouchSensitivity = TouchSensitivity.HIGH,
+    val touchSensitivity: TouchSensitivity = TouchSensitivity.MEDIUM,
     val padMode: PadMode = PadMode.TOUCHPAD,
     /** The first-run setup guide was shown (it opens by itself only once). */
     val setupGuideShown: Boolean = false,

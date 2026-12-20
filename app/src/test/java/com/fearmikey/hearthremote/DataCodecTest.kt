@@ -44,7 +44,7 @@ class DataCodecTest {
         assertFalse(d.pureBlack)
         assertEquals(SwipeMode.TOUCH, d.swipeMode)
         assertEquals(PadMode.TOUCHPAD, d.padMode)
-        assertEquals(TouchSensitivity.HIGH, d.touchSensitivity)
+        assertEquals(TouchSensitivity.MEDIUM, d.touchSensitivity)
     }
 
     private val full = SavedDevice(

@@ -70,7 +70,13 @@ interface RemoteControl : Closeable {
     suspend fun media(command: MediaCommand)
 
     /** Touchpad event in a 1000 x 1000 virtual pad (0,0 top left). */
-    suspend fun touch(phase: TouchPhase, x: Int, y: Int)
+    /**
+     * [eventTimeNanos]: when the touch happened, on the System.nanoTime() clock (on Android the same
+     * clock as MotionEvent / SystemClock.uptimeMillis). The TV derives swipe speed from these
+     * timestamps, so pass the real event time: stamping at send time bunches queued events together
+     * and the TV sees wild flings. Null = now.
+     */
+    suspend fun touch(phase: TouchPhase, x: Int, y: Int, eventTimeNanos: Long? = null)
 
     suspend fun turnOn()
     suspend fun turnOff()

@@ -17,6 +17,6 @@ All notable changes to Hearth Remote are documented here.
 - Remote screen: touchpad (touch or arrow swipes) and d-pad, Back, Home (hold for Control Center), Controls (opens Control Center directly), Play/Pause, Control Center, volume, sleep/wake, app launcher with search, and keyboard text entry that opens when the TV asks for text.
 - Now playing card with artwork, progress and a scrubber.
 - Settings: theme (system/light/dark), dynamic color (on by default), pure black, haptics, phone volume keys control the TV, keep screen on, swipe mode, touchpad speed, rename or forget paired TVs.
-- Touchpad sends relative, speed-scaled motion (default High, close to the Siri Remote's feel) and keeps scrubbing past the pad edge, so long swipes scrub through a movie.
+- Touchpad sends relative, speed-scaled motion (default Medium) with the real touch timestamps, throttled to 60 events per second, jitter filtered, and keeps scrubbing past the pad edge (pausing before each lift so the TV never sees a flick).
 - The remote disconnects cleanly 15 s after the phone locks or the app goes to the background, and reconnects (remote and now playing) when it comes back; a dropped connection is retried once automatically.
 - Settings sits in the top-right corner of the home and remote screens.

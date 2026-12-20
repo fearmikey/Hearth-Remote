@@ -18,7 +18,6 @@ import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteControl
 import com.fearmikey.hearthremote.core.api.RemoteKey
-import com.fearmikey.hearthremote.core.api.TouchPhase
 import com.fearmikey.hearthremote.core.hap.HapCredentials
 import com.fearmikey.hearthremote.tv.CoreError
 import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
@@ -123,16 +122,16 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private var suspended = false
     /** Automatic reconnects since the last successful connect; capped so a dead TV doesn't loop. */
     private var autoRetries = 0
-    private val touches = Channel<Triple<TouchPhase, Int, Int>>(Channel.UNLIMITED)
+    private val touches = Channel<PadTouch>(Channel.UNLIMITED)
 
     init {
         // Touch events go out strictly in order, one at a time.
         viewModelScope.launch {
             var reported = false
-            for ((phase, x, y) in touches) {
+            for (t in touches) {
                 val r = remote.value ?: continue
                 try {
-                    r.touch(phase, x, y)
+                    r.touch(t.phase, t.x, t.y, t.atMs * 1_000_000)
                     reported = false
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
@@ -332,8 +331,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun touch(phase: TouchPhase, x: Int, y: Int) {
-        touches.trySend(Triple(phase, x, y))
+    /** Touch events carry their real event time (see RemoteControl.touch). */
+    fun touch(event: PadTouch) {
+        touches.trySend(event)
     }
 
     fun togglePower() = send { if (power.value == PowerState.ON) it.turnOff() else it.turnOn() }

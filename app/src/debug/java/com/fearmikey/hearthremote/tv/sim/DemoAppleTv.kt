@@ -182,7 +182,7 @@ class DemoAppleTv : TvBackend {
             }
         }
 
-        override suspend fun touch(phase: TouchPhase, x: Int, y: Int) {
+        override suspend fun touch(phase: TouchPhase, x: Int, y: Int, eventTimeNanos: Long?) {
             requireOpen()
             if (phase != TouchPhase.MOVE) log("touch $phase $x,$y")
         }
