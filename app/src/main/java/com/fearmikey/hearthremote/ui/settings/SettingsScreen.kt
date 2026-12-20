@@ -69,7 +69,7 @@ import com.fearmikey.hearthremote.ui.common.SettingSwitch
 import com.fearmikey.hearthremote.ui.common.TextInputDialog
 import com.fearmikey.hearthremote.ui.theme.supportsDynamicColor
 
-const val SOURCE_URL = "https://github.com/fearmikey/HearthRemote"
+const val SOURCE_URL = "https://github.com/fearmikey/Hearth-Remote"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

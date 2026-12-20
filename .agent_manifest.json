@@ -6,7 +6,7 @@
   },
   "project": {
     "name": "Hearth Remote",
-    "identifier_name": "HearthRemote (repo, rootProject.name, APK file prefix)",
+    "identifier_name": "HearthRemote (rootProject.name, APK file prefix); GitHub repo fearmikey/Hearth-Remote",
     "package_name": "com.fearmikey.hearthremote",
     "license": "GPL-3.0-or-later",
     "distribution_goal": "F-Droid. No Google Play Services, no proprietary/telemetry libraries, no prebuilt binaries.",
