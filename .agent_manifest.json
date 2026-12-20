@@ -202,7 +202,7 @@
     "top_bar": "Settings cog is the rightmost top-bar action on home and remote (owner preference), right of the overflow menu."
   },
   "release": {
-    "fdroid_recipe_draft": "fdroid/com.fearmikey.hearthremote.yml (universal APK; fill commit sha + AllowedAPKSigningKeys after the first signed build); F-Droid eligible 2027-03-20 (3-month rule), repo must be public",
+    "fdroid_recipe_draft": "fdroid/com.fearmikey.hearthremote.yml (universal APK; commit and AllowedAPKSigningKeys filled from the 0.1.0 release; signing cert SHA-256 18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b566564c, pinned as EXPECTED_CERT in scripts/build-release.sh); F-Droid eligible 2027-03-20 (3-month rule), repo must be public",
     "workflow": "AGENTS.md RELEASE WORKFLOW (Vectura Garage pattern): release PR with merge commit, tag pushed after merge, scripts/build-release.sh builds the pushed tag from GitHub, checks keystore early, pins EXPECTED_CERT; scripts/changelog-section.sh X.Y.Z prints release notes"
   }
 }

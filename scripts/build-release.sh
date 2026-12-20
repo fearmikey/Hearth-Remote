@@ -32,7 +32,7 @@ VERSION=${BASH_REMATCH[1]}
 
 # Release signing certificate (lowercase hex, no colons) = AllowedAPKSigningKeys in the F-Droid
 # recipe. Empty until the first release prints it; from then on every build must match it.
-EXPECTED_CERT=${EXPECTED_CERT:-}
+EXPECTED_CERT=${EXPECTED_CERT:-18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b566564c}
 REPO_URL=${REPO_URL:-https://github.com/fearmikey/Hearth-Remote.git}
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DIST_DIR=${DIST_DIR:-$ROOT/dist/$TAG}
