@@ -147,15 +147,16 @@ object CompanionMessages {
         RemoteKey.CHANNEL_DOWN -> HidCommand.CHANNEL_DECREMENT
         RemoteKey.GUIDE -> HidCommand.GUIDE
         RemoteKey.SCREENSAVER -> HidCommand.SCREENSAVER
-        // pyatv sends PageDown, which tvOS ignores; the Siri Remote opens Control Center by holding the TV button.
-        RemoteKey.CONTROL_CENTER -> HidCommand.HOME
+        // PageDown opens Control Center directly (tested on an Apple TV 4K 2nd gen); a Home hold also
+        // works but tvOS reacts only after the 1 s hold plus its own delay.
+        RemoteKey.CONTROL_CENTER -> HidCommand.PAGE_DOWN
         RemoteKey.SIRI -> null
     }
 
-    /** Full press plan for a key; Control Center is always a hold of Home, whatever [type] says. Null = unsupported. */
+    /** Full press plan for a key; Control Center is always a single PageDown tap. Null = unsupported. */
     fun pressPlanFor(key: RemoteKey, type: PressType): List<HidStep>? {
         val command = hidFor(key) ?: return null
-        return pressPlan(command, if (key == RemoteKey.CONTROL_CENTER) PressType.HOLD else type)
+        return pressPlan(command, if (key == RemoteKey.CONTROL_CENTER) PressType.TAP else type)
     }
 
     /** Button transitions for a press: tap = down/up, double tap = two taps, hold = down, 1 s, up. */

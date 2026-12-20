@@ -96,7 +96,7 @@ class CompanionFakeDeviceE2ETest {
                     RemoteKey.PLAY_PAUSE to "play_pause", RemoteKey.VOLUME_UP to "volume_up",
                     RemoteKey.VOLUME_DOWN to "volume_down", RemoteKey.CHANNEL_UP to "channel_up",
                     RemoteKey.CHANNEL_DOWN to "channel_down", RemoteKey.GUIDE to "guide",
-                    RemoteKey.SCREENSAVER to "screensaver", RemoteKey.CONTROL_CENTER to "home",
+                    RemoteKey.SCREENSAVER to "screensaver", RemoteKey.CONTROL_CENTER to "control_center",
                 )
                 for ((key, name) in names) {
                     val at = logSize()
