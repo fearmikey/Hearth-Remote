@@ -47,7 +47,7 @@ private fun Map<Int, ByteArray>.checkError(step: String) {
     val err = this[TlvTag.ERROR] ?: return
     val code = err.firstOrNull()?.toInt()?.and(0xFF) ?: 1
     val msg = when (code) {
-        2 -> "authentication failed (wrong PIN?)"
+        2 -> if (step.startsWith("pair-setup")) "authentication failed (wrong PIN?)" else "authentication failed (pairing removed on the TV?)"
         3 -> "device asks to wait before retrying"
         4 -> "device has too many pairings"
         5 -> "too many failed attempts"
