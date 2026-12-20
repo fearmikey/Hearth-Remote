@@ -2,7 +2,6 @@ package com.fearmikey.hearthremote.ui.remote
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -30,8 +28,6 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -151,7 +147,6 @@ fun RemoteScreen(
     var showApps by rememberSaveable { mutableStateOf(false) }
     var showKeyboard by rememberSaveable { mutableStateOf(false) }
     var keyboardAuto by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     // The TV focused a text field: open the keyboard; close it again if it opened by itself.
     LaunchedEffect(keyboard.focused) {
         if (keyboard.focused && !showKeyboard) { showKeyboard = true; keyboardAuto = true }
@@ -194,19 +189,8 @@ fun RemoteScreen(
                             else if (power == PowerState.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (entry != null) {
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (entry.nowPlayingPaired) R.string.remote_repair_now_playing else R.string.pair_np_action)) },
-                                    leadingIcon = { Icon(Icons.Default.MusicNote, null) },
-                                    onClick = { menu = false; onPairNowPlaying() },
-                                )
-                            }
-                        }
-                    }
-                    // Settings sits in the top-right corner (owner's preference), right of the overflow menu.
+                    // Settings sits in the top-right corner (owner's preference); pairing "Show what's playing"
+                    // again lives there, per device.
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.nav_settings)) }
                 },
             )
