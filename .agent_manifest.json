@@ -39,10 +39,20 @@
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/api/Api.kt"
       ],
       "description": "Public types (AppleTv, ServiceRecord, RemoteControl, NowPlayingSource, PairingSession, enums) and HearthCore factories; each factory body is owned by one protocol package."
+    },
+    "core_companion": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/Opack.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionFrames.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/KeyedArchive.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionMessages.kt"
+      ],
+      "description": "Companion link protocol. Opack.kt: OPACK codec (pyatv-compatible back references). CompanionFrames.kt: 4-byte frame header (type + 24-bit BE length), FrameType codes, ChaCha20-Poly1305 with LE12 nonces and the header as AAD. KeyedArchive.kt: minimal bplist00 codec + RTI NSKeyedArchiver payloads (clear/insert text) and property reader for _tiD. CompanionMessages.kt: pure OPACK message builders (_systemInfo, _sessionStart, _interest, _hidC, _mcc, _hidT, _touchStart, _launchApp, _tiC), RemoteKey->HID map, press plans, touch/power mapping."
     }
   },
   "tests": {
-    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials"
+    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials",
+    "unit_companion": "core/src/test/kotlin/com/fearmikey/hearthremote/core/companion/OpackTest.kt, CompanionFramesTest.kt, KeyedArchiveTest.kt, CompanionMessagesTest.kt: golden bytes from pyatv (opack.pack, Chacha20Cipher frames, HKDF session keys, plistlib RTI payloads), builders and mappings"
   },
   "known_gaps_and_stubs": []
 }
