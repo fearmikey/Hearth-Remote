@@ -1,0 +1,335 @@
+package com.fearmikey.hearthremote.ui.remote
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.fearmikey.hearthremote.R
+import com.fearmikey.hearthremote.VolumeKeyBridge
+import com.fearmikey.hearthremote.appContainer
+import com.fearmikey.hearthremote.core.api.MediaCommand
+import com.fearmikey.hearthremote.core.api.PlaybackState
+import com.fearmikey.hearthremote.core.api.PowerState
+import com.fearmikey.hearthremote.core.api.PressType
+import com.fearmikey.hearthremote.core.api.RemoteKey
+import com.fearmikey.hearthremote.data.PadMode
+import com.fearmikey.hearthremote.remote.NowPlayingStatus
+import com.fearmikey.hearthremote.remote.RemoteStatus
+import com.fearmikey.hearthremote.remote.RemoteViewModel
+import com.fearmikey.hearthremote.tv.CoreError
+import com.fearmikey.hearthremote.ui.common.NudgeCard
+import com.fearmikey.hearthremote.ui.common.errorRes
+import com.fearmikey.hearthremote.ui.common.errorText
+import com.fearmikey.hearthremote.ui.theme.StatusColors
+
+/**
+ * Remote for one paired TV: connection state with Reconnect, now playing (or the hint to pair it),
+ * touchpad / d-pad, the button grid, the apps sheet and the keyboard sheet. Volume keys, keep
+ * screen on and haptics follow the settings while this screen is open.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RemoteScreen(
+    vm: RemoteViewModel,
+    deviceId: String,
+    onBack: () -> Unit,
+    onPair: () -> Unit,
+    onPairNowPlaying: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val container = LocalContext.current.appContainer
+    val settings by container.store.settings.collectAsState()
+    val entries by container.entries.collectAsState()
+    val entry = entries.firstOrNull { it.id == deviceId } ?: remember(deviceId) { container.entry(deviceId) }
+    LaunchedEffect(deviceId) { vm.open(deviceId) }
+
+    val status by vm.status.collectAsState()
+    val power by vm.power.collectAsState()
+    val keyboard by vm.keyboard.collectAsState()
+    val np by vm.nowPlaying.collectAsState()
+    val npStatus by vm.nowPlayingStatus.collectAsState()
+    val artwork by vm.artwork.collectAsState()
+    val apps by vm.apps.collectAsState()
+    val connected = status == RemoteStatus.Connected
+
+    val view = LocalView.current
+    val haptics by rememberUpdatedState(settings.haptics)
+    fun buzz() { if (haptics) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+    fun press(key: RemoteKey, type: PressType = PressType.TAP) { buzz(); vm.press(key, type) }
+
+    // Keep the screen on while the remote is open (setting).
+    DisposableEffect(settings.keepScreenOn) {
+        view.keepScreenOn = settings.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+    // Hardware volume keys change the TV's volume while connected (setting).
+    DisposableEffect(settings.volumeKeys, connected) {
+        VolumeKeyBridge.handler = if (settings.volumeKeys && connected) {
+            { up -> vm.press(if (up) RemoteKey.VOLUME_UP else RemoteKey.VOLUME_DOWN) }
+        } else null
+        onDispose { VolumeKeyBridge.handler = null }
+    }
+
+    val snackbar = remember { SnackbarHostState() }
+    val res = LocalResources.current
+    LaunchedEffect(vm) {
+        vm.errors.collect { snackbar.showSnackbar(res.getString(errorRes(it))) }
+    }
+
+    var showApps by rememberSaveable { mutableStateOf(false) }
+    var showKeyboard by rememberSaveable { mutableStateOf(false) }
+    var keyboardAuto by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    // The TV focused a text field: open the keyboard; close it again if it opened by itself.
+    LaunchedEffect(keyboard.focused) {
+        if (keyboard.focused && !showKeyboard) { showKeyboard = true; keyboardAuto = true }
+        if (!keyboard.focused && keyboardAuto) { showKeyboard = false; keyboardAuto = false }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(entry?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            stringResource(
+                                when (status) {
+                                    RemoteStatus.Connected -> if (power == PowerState.OFF) R.string.remote_status_asleep else R.string.remote_status_connected
+                                    RemoteStatus.Connecting -> R.string.remote_status_connecting
+                                    RemoteStatus.NotPaired -> R.string.home_not_paired
+                                    is RemoteStatus.Failed -> R.string.remote_status_disconnected
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = when (status) {
+                                RemoteStatus.Connected -> if (power == PowerState.OFF) StatusColors.idle else StatusColors.ok
+                                RemoteStatus.Connecting -> StatusColors.info
+                                else -> StatusColors.warn
+                            },
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) }
+                },
+                actions = {
+                    IconButton(onClick = { buzz(); vm.togglePower() }, enabled = connected) {
+                        Icon(
+                            Icons.Default.PowerSettingsNew,
+                            stringResource(if (power == PowerState.ON) R.string.remote_turn_off else R.string.remote_turn_on),
+                            tint = if (!connected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            else if (power == PowerState.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (entry?.airPlayPort != null || entry?.manual == true) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (entry.nowPlayingPaired) R.string.remote_repair_now_playing else R.string.pair_np_action)) },
+                                leadingIcon = { Icon(Icons.Default.MusicNote, null) },
+                                onClick = { menu = false; onPairNowPlaying() },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.nav_settings)) },
+                            leadingIcon = { Icon(Icons.Default.Settings, null) },
+                            onClick = { menu = false; onSettings() },
+                        )
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when (val s = status) {
+                RemoteStatus.Connecting -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                RemoteStatus.NotPaired -> StatusBanner(stringResource(R.string.remote_not_paired), stringResource(R.string.remote_pair), onPair)
+                is RemoteStatus.Failed -> StatusBanner(
+                    errorText(s.error),
+                    stringResource(if (s.error == CoreError.NOT_PAIRED) R.string.remote_pair else R.string.remote_reconnect),
+                    if (s.error == CoreError.NOT_PAIRED) onPair else vm::reconnect,
+                )
+                RemoteStatus.Connected -> Unit
+            }
+
+            when (val n = npStatus) {
+                NowPlayingStatus.Connected -> NowPlayingCard(
+                    np = np,
+                    artwork = artwork,
+                    onPrevious = { buzz(); vm.media(MediaCommand.PREVIOUS) },
+                    onPlayPause = { buzz(); vm.playPause() },
+                    onNext = { buzz(); vm.media(MediaCommand.NEXT) },
+                    onSeek = vm::seek,
+                )
+                is NowPlayingStatus.Failed -> Text(
+                    stringResource(R.string.np_unavailable, errorText(n.error)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                NowPlayingStatus.Connecting -> Unit
+                NowPlayingStatus.Unpaired -> if (connected && !settings.nowPlayingHintDismissed && entry != null && !entry.nowPlayingPaired &&
+                    (entry.airPlayPort != null || entry.manual)
+                ) {
+                    NudgeCard(
+                        icon = Icons.Default.MusicNote,
+                        title = stringResource(R.string.np_hint_title),
+                        text = stringResource(R.string.np_hint_body),
+                        actionLabel = stringResource(R.string.np_hint_action),
+                        onAction = onPairNowPlaying,
+                        onDismiss = { container.store.updateSettings { it.copy(nowPlayingHintDismissed = true) } },
+                    )
+                }
+            }
+
+            val modes = listOf(PadMode.TOUCHPAD to R.string.remote_mode_touchpad, PadMode.DPAD to R.string.remote_mode_dpad)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { i, (mode, label) ->
+                    SegmentedButton(
+                        selected = settings.padMode == mode,
+                        onClick = { container.store.updateSettings { it.copy(padMode = mode) } },
+                        shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                        icon = {
+                            SegmentedButtonDefaults.Icon(settings.padMode == mode) {
+                                Icon(if (mode == PadMode.TOUCHPAD) Icons.Default.TouchApp else Icons.Default.Gamepad, null, Modifier.size(SegmentedButtonDefaults.IconSize))
+                            }
+                        },
+                        label = { Text(stringResource(label), maxLines = 1) },
+                    )
+                }
+            }
+
+            val padModifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 160.dp)
+            if (settings.padMode == PadMode.TOUCHPAD) {
+                Touchpad(
+                    swipeMode = settings.swipeMode,
+                    onTouch = { phase, x, y -> vm.touch(phase, x, y) },
+                    onArrow = { press(it) },
+                    onSelect = { press(RemoteKey.SELECT) },
+                    modifier = padModifier,
+                )
+            } else {
+                DPad(onKey = { press(it) }, modifier = padModifier)
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                RemoteButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.remote_back), { press(RemoteKey.MENU) }, enabled = connected)
+                RemoteButton(
+                    Icons.Default.Home, stringResource(R.string.remote_home), { press(RemoteKey.HOME) },
+                    onLongClick = { press(RemoteKey.HOME, PressType.HOLD) }, enabled = connected,
+                )
+                RemoteButton(
+                    if (np?.state == PlaybackState.PLAYING) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(R.string.remote_play_pause), { press(RemoteKey.PLAY_PAUSE) }, enabled = connected, emphasized = true,
+                )
+                RemoteButton(Icons.Default.Tune, stringResource(R.string.remote_control_center), { press(RemoteKey.CONTROL_CENTER) }, enabled = connected)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                RemoteButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_volume_down), { press(RemoteKey.VOLUME_DOWN) }, enabled = connected)
+                RemoteButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_volume_up), { press(RemoteKey.VOLUME_UP) }, enabled = connected)
+                RemoteButton(Icons.Default.Apps, stringResource(R.string.remote_apps), { buzz(); vm.loadApps(); showApps = true }, enabled = connected)
+                RemoteButton(Icons.Default.Keyboard, stringResource(R.string.remote_keyboard), { buzz(); keyboardAuto = false; showKeyboard = true }, enabled = connected)
+            }
+        }
+    }
+
+    if (showApps) {
+        AppsSheet(
+            state = apps,
+            onRetry = { vm.loadApps(force = true) },
+            onLaunch = { app -> buzz(); vm.launch(app.bundleId); showApps = false },
+            onDismiss = { showApps = false },
+        )
+    }
+    if (showKeyboard) {
+        KeyboardSheet(
+            tvFocused = keyboard.focused,
+            initialText = keyboard.text.orEmpty(),
+            onText = vm::setText,
+            onClear = vm::clearText,
+            onDismiss = { showKeyboard = false; keyboardAuto = false },
+        )
+    }
+}
+
+@Composable
+private fun StatusBanner(text: String, action: String, onAction: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.ErrorOutline, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onAction) { Text(action) }
+        }
+    }
+}

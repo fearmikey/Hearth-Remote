@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Hearth Remote</string>
+    <!-- Shown on the Apple TV under Remotes and Devices. %1$s: phone model -->
+    <string name="client_name">Hearth Remote (%1$s)</string>
+</resources>

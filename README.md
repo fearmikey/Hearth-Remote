@@ -5,6 +5,16 @@ PIN the TV shows, and controls them over your local network only.
 
 Work in progress. See [docs/DESIGN.md](docs/DESIGN.md).
 
+## Features
+- Finds the Apple TVs on your Wi-Fi automatically, or add one by IP address (for TVs on another VLAN)
+- Pairs with the PIN shown on the TV; a second, optional pairing shows what's playing
+- Touchpad or d-pad, Back, Home, Play/Pause, Control Center, volume, sleep and wake
+- App launcher with search, and keyboard text entry synced to the TV's text field
+- Now playing with artwork, progress and a scrubber
+- Phone volume keys control the TV while the remote is open (optional), haptic feedback, keep screen on
+- Light, dark and pure black themes, Material You colors on Android 12+
+- Local network only: no account, no cloud, no tracking; pairing keys stay on the phone and are excluded from backups
+
 Not affiliated with or endorsed by Apple. Apple TV is a trademark of Apple Inc.
 
 ## License

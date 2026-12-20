@@ -1,0 +1,144 @@
+package com.fearmikey.hearthremote.ui
+
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fearmikey.hearthremote.pairing.PairingViewModel
+import com.fearmikey.hearthremote.remote.RemoteViewModel
+import com.fearmikey.hearthremote.ui.home.HomeScreen
+import com.fearmikey.hearthremote.ui.pairing.PairingScreen
+import com.fearmikey.hearthremote.ui.remote.RemoteScreen
+import com.fearmikey.hearthremote.ui.settings.SettingsScreen
+
+/** Routes of the tiny back stack: "home", "settings", "pair:<id>", "pairnp:<id>", "remote:<id>". */
+private object Routes {
+    const val HOME = "home"
+    const val SETTINGS = "settings"
+    const val PAIR = "pair:"
+    const val PAIR_NOW_PLAYING = "pairnp:"
+    const val REMOTE = "remote:"
+}
+
+/** Pure back-stack operations (unit tested). */
+object BackStack {
+    fun push(stack: List<String>, route: String): List<String> = if (stack.lastOrNull() == route) stack else stack + route
+    fun pop(stack: List<String>): List<String> = if (stack.size > 1) stack.dropLast(1) else stack
+    /** Replaces the top (pairing done -> remote), so Back from the remote goes home. */
+    fun replaceTop(stack: List<String>, route: String): List<String> = stack.dropLast(1) + route
+}
+
+/**
+ * Single-activity shell with a hand-rolled back stack (only the top screen is composed). Each
+ * entry keeps its saveable state while covered, and the activity-scoped ViewModels are opened and
+ * reset by their screens (they outlive them).
+ */
+@Composable
+fun AppRoot() {
+    var stack by rememberSaveable(stateSaver = listSaver(save = { it }, restore = { it })) { mutableStateOf(listOf(Routes.HOME)) }
+    val holder = rememberSaveableStateHolder()
+    val pairVm: PairingViewModel = viewModel()
+    val remoteVm: RemoteViewModel = viewModel()
+    val activity = LocalActivity.current
+
+    fun push(route: String) { stack = BackStack.push(stack, route) }
+    fun pop() {
+        val top = stack.last()
+        stack = BackStack.pop(stack)
+        holder.removeState("${stack.size}:$top")
+    }
+    fun replaceTop(route: String) {
+        val top = stack.last()
+        stack = BackStack.replaceTop(stack, route)
+        holder.removeState("${stack.size - 1}:$top")
+    }
+
+    BackHandler(enabled = stack.size > 1) { pop() }
+
+    val top = stack.last()
+    val depth = stack.size
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AnimatedContent(
+            targetState = depth to top,
+            transitionSpec = {
+                val forward = targetState.first >= initialState.first
+                (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { w -> if (forward) w / 6 else -w / 6 })
+                    .togetherWith(fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { w -> if (forward) -w / 6 else w / 6 })
+            },
+            label = "route",
+        ) { (d, route) ->
+            // Wide screens: keep the phone-shaped layout centered instead of stretching it.
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                    holder.SaveableStateProvider("${d - 1}:$route") {
+                        when {
+                            route == Routes.HOME -> HomeScreen(
+                                onOpen = { entry ->
+                                    push(if (entry.paired) Routes.REMOTE + entry.id else Routes.PAIR + entry.id)
+                                },
+                                onSettings = { push(Routes.SETTINGS) },
+                            )
+                            route == Routes.SETTINGS -> SettingsScreen(
+                                onBack = ::pop,
+                                onPairNowPlaying = { id -> push(Routes.PAIR_NOW_PLAYING + id) },
+                            )
+                            route.startsWith(Routes.PAIR_NOW_PLAYING) -> {
+                                val id = route.removePrefix(Routes.PAIR_NOW_PLAYING)
+                                ResetOnLeave(activity) { pairVm.reset() }
+                                PairingScreen(pairVm, id, nowPlayingOnly = true, onBack = ::pop, onDone = { pop() })
+                            }
+                            route.startsWith(Routes.PAIR) -> {
+                                val id = route.removePrefix(Routes.PAIR)
+                                ResetOnLeave(activity) { pairVm.reset() }
+                                PairingScreen(pairVm, id, nowPlayingOnly = false, onBack = ::pop, onDone = { replaceTop(Routes.REMOTE + id) })
+                            }
+                            route.startsWith(Routes.REMOTE) -> {
+                                val id = route.removePrefix(Routes.REMOTE)
+                                ResetOnLeave(activity) { remoteVm.close() }
+                                RemoteScreen(
+                                    vm = remoteVm,
+                                    deviceId = id,
+                                    onBack = ::pop,
+                                    onPair = { replaceTop(Routes.PAIR + id) },
+                                    onPairNowPlaying = { push(Routes.PAIR_NOW_PLAYING + id) },
+                                    onSettings = { push(Routes.SETTINGS) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Runs [onLeave] when the screen leaves composition for real (not on an activity recreation). */
+@Composable
+private fun ResetOnLeave(activity: Activity?, onLeave: () -> Unit) {
+    DisposableEffect(Unit) {
+        onDispose { if (activity?.isChangingConfigurations != true) onLeave() }
+    }
+}
