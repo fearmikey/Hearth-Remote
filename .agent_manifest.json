@@ -196,7 +196,7 @@
   },
   "behavior_notes": {
     "remote_lifecycle": "RemoteViewModel.onForeground/onBackground (RemoteScreen LifecycleStartEffect): closes the session IDLE_CLOSE_MS=15s after the screen stops (locked phone), reconnects on start (whole session, or only now playing); one automatic retry (MAX_AUTO_RETRIES) when a connection drops while visible.",
-    "touchpad": "PadTouchMapper (remote/RemoteLogic.kt): relative motion scaled by settings.touchSensitivity (TouchSensitivity units/dp: LOW 3.5, MEDIUM 5, HIGH 7 default, MAX 10); each touch starts at pad center and clutches (UP + DOWN on the far side) at the pad edge.",
+    "touchpad": "PadTouchMapper (remote/RemoteLogic.kt): relative motion scaled by settings.touchSensitivity (units/dp: LOW 3.5, MEDIUM 5 default, HIGH 7, MAX 10); each touch starts at pad center; real event times (uptimeMillis -> RemoteControl.touch eventTimeNanos, kept monotonic in core) because tvOS computes fling speed from _ns; MOVEs throttled to 16 ms, <1 px jitter ignored; at a pad edge it holds still 80 ms (synthetic time shift), lifts and re-enters on the far side so the lift is never a flick.",
     "control_center": "RemoteKey.CONTROL_CENTER = one PageDown tap (opens Control Center on a real Apple TV 4K 2nd gen; owner-tested Dec 20). Home long-press (HOLD 1 s) also opens it, slower.",
     "play_pause_icon": "Remote Play/Pause button shows Pause/Play only from now-playing state when that session is connected; otherwise a combined play/pause glyph.",
     "top_bar": "Settings cog is the rightmost top-bar action on home and remote (owner preference), right of the overflow menu."
