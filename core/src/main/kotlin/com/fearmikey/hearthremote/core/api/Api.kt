@@ -126,11 +126,11 @@ object HearthCore {
 
     /** AirPlay pairing: owned by airplay/. */
     fun airPlayPairing(host: String, port: Int, clientName: String): PairingSession =
-        throw NotImplementedError("airplay pairing")
+        com.fearmikey.hearthremote.core.airplay.AirPlayPairing(host, port, clientName)
 
     /** Now-playing session: owned by airplay/ + mrp/. Suspends until the tunnel is up. */
     suspend fun connectNowPlaying(host: String, port: Int, credentials: HapCredentials, clientName: String): NowPlayingSource =
-        throw NotImplementedError("now playing")
+        com.fearmikey.hearthremote.core.mrp.MrpNowPlayingSource.connect(host, port, credentials, clientName)
 
     /** Turns resolved mDNS records into devices (merges companion + airplay of one box). Owned by discovery/. */
     fun mergeRecords(records: List<ServiceRecord>): List<AppleTv> =

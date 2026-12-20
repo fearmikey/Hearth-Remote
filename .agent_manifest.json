@@ -57,18 +57,42 @@
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/discovery/RecordMerger.kt"
       ],
       "description": "HearthCore.mergeRecords: groups _companion-link._tcp + _airplay._tcp records per box (union by host and by instance name, so IPv4/IPv6 records merge), prefers the IPv4 host. Stable id: AirPlay deviceid > companion rpMRtID > rpBA > rpHI > name@host. Model from AirPlay model or companion rpMd; drops known non-Apple-TV models (HomePod AudioAccessory, Mac, iPhone, third-party AirPlay), keeps unknown. TXT keys case-insensitive, type suffixes (.local, trailing dot) and DNS-SD name escapes (\\032) handled; duplicate ids collapse."
+    },
+    "core_airplay": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Bplist.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Http.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/HapChannel.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/DataStream.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/AirPlayConnection.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/AirPlayPairing.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Rtsp.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Ap2Session.kt"
+      ],
+      "description": "AirPlay 2 transport for now playing (modeled on pyatv protocols/airplay + support/http,rtsp + auth/hap_session): binary plist codec byte-identical to plistlib (Bplist), HTTP/RTSP formatting and incremental parsing (HttpCodec, ByteBuf), HAP transport encryption (HapFraming: LE16 length AAD + ChaCha20-Poly1305, 1024-byte blocks, HAP8 nonces) over a blocking socket (HapSocket), data-stream framing (DataStream: 32-byte header, sync/comm + rply, bplist {params:{data}} with varint-prefixed protobufs). AirPlayPairing implements PairingSession (POST /pair-pin-start, /pair-setup M1-M6 with X-Apple-HKP 3, OPACK name in M5). AirPlayHttpConnection does /pair-verify and switches to Control-Salt keys; RtspSession sends SETUP/RECORD/POST /feedback; Ap2Session sets up the event channel (Events-Salt, read/write swapped, answers requests with 200) and the type-130 MRP data channel (DataStream-Salt+seed), 2 s feedback keep-alive. NowPlayingLog.sink is an optional debug log hook."
+    },
+    "core_mrp": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/Protobuf.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/MrpMessages.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/PlayerState.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/MrpNowPlayingSource.kt"
+      ],
+      "description": "Hand-written protobuf wire codec (ProtoWriter/ProtoMessage: varint, fixed32/64, length-delimited, nested, merge, unknown-field and group skipping; no protoc/runtime, DESIGN decision 3) and the MRP messages needed for now playing (field numbers from pyatv's .proto files): DEVICE_INFO, SET_CONNECTION_STATE, CLIENT_UPDATES_CONFIG, PLAYBACK_QUEUE_REQUEST, SEND_COMMAND seek; decoders for SET_STATE, UPDATE_CONTENT_ITEM, SET_NOW_PLAYING_CLIENT/PLAYER, UPDATE/REMOVE_CLIENT, REMOVE_PLAYER. PlayerStateManager ports pyatv player_state.py (active client -> active/default player) and maps to api.NowPlaying (Cocoa timestamps -> Unix ms, rate, artworkId like pyatv artwork_id). MrpNowPlayingSource (HearthCore.connectNowPlaying) runs the MRP handshake over the tunnel, matches replies by identifier, fetches artwork via PLAYBACK_QUEUE_REQUEST (cached), seeks, and reports Disconnected(error) on data-channel loss or feedback failure; close() is idempotent."
     }
   },
   "tests": {
     "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials",
     "unit_companion": "core/src/test/kotlin/com/fearmikey/hearthremote/core/companion/OpackTest.kt, CompanionFramesTest.kt, KeyedArchiveTest.kt, CompanionMessagesTest.kt: golden bytes from pyatv (opack.pack, Chacha20Cipher frames, HKDF session keys, plistlib RTI payloads), builders and mappings; CompanionSessionTest.kt: session logic against an in-process scripted peer (setup order, xid matching, events, _em errors, socket loss -> Disconnected(error), idempotent close + goodbye frames); CompanionFakeDeviceE2ETest.kt: opt-in (HEARTH_FAKE_ATV=host:port[,fake-log]) against pyatv scripts/fake_device.py --companion --debug: pair (PIN 1111, wrong PIN, bad credentials), every key, double tap/hold, media, apps, launch, text set/append/clear, swipe, power off/on, close",
-    "unit_discovery": "core/src/test/kotlin/com/fearmikey/hearthremote/core/discovery/RecordMergerTest.kt: realistic TXT maps (pyatv fake_device fields, tvOS 18 AirPlay/companion, HomePod, Mac), id preference, filtering, IPv6 merge, escapes"
+    "unit_discovery": "core/src/test/kotlin/com/fearmikey/hearthremote/core/discovery/RecordMergerTest.kt: realistic TXT maps (pyatv fake_device fields, tvOS 18 AirPlay/companion, HomePod, Mac), id preference, filtering, IPv6 merge, escapes",
+    "unit_nowplaying": "core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/{ProtobufCodecTest,BplistTest,AirPlayTransportTest,MrpMessagesTest}.kt with golden vectors in core/src/test/resources/golden/nowplaying_vectors.txt printed by tools/fakeatv/golden_vectors.py from pyatv's protobuf classes, plistlib, HAPSession, DataStreamChannel, opack and http formatting; plus player-state merging. Opt-in e2e: core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/NowPlayingE2ETest.kt runs when HEARTH_FAKE_AIRPLAY=host:port points at tools/fakeatv/fake_airplay_mrp.py (control port = port+1): PIN pairing, tunnel, now playing, artwork, seek, live state change, Disconnected on fake exit. The fake (Python, pyatv venv; README in tools/fakeatv/) does HAP pair-setup/verify via pyatv server_auth, encrypted RTSP, event + MRP data channels and scripted now-playing state changed over a JSON-lines control port, logging every message."
   },
   "known_gaps_and_stubs": [
     "Companion: RemoteKey.SIRI throws UnsupportedOperationException (needs a microphone audio stream; pyatv has no Siri support either).",
     "Companion: turnOn/turnOff update the power flow optimistically; the TV's SystemStatus/TVSystemStatus events correct it. Behavior on real tvOS not verified yet.",
     "Companion: setText/appendText/clearText are silent no-ops when no text field is focused (no _tiD in the _tiStart reply).",
     "Companion: only verified against pyatv's fake device, not a real Apple TV.",
-    "Discovery: the id switches from rpMRtID to the AirPlay deviceid once the _airplay._tcp record of a box resolves; the app should merge the full record set before persisting a device id."
+    "Discovery: the id switches from rpMRtID to the AirPlay deviceid once the _airplay._tcp record of a box resolves; the app should merge the full record set before persisting a device id.",
+    "AirPlay now playing (core/airplay, core/mrp) is verified only against tools/fakeatv/fake_airplay_mrp.py, not a real Apple TV; remote artwork URLs (artworkURL/artworkIdentifier templates) are not fetched (LAN only), only MRP artworkData."
   ]
 }

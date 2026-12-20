@@ -26,6 +26,8 @@ tasks.test {
     maxHeapSize = "1g"
     // Opt-in end-to-end tests against pyatv's fake Apple TV: HEARTH_FAKE_ATV=host:companionPort
     System.getenv("HEARTH_FAKE_ATV")?.let { environment("HEARTH_FAKE_ATV", it) }
+    // Opt-in now-playing e2e test against tools/fakeatv/fake_airplay_mrp.py: HEARTH_FAKE_AIRPLAY=host:airplayPort
+    System.getenv("HEARTH_FAKE_AIRPLAY")?.let { environment("HEARTH_FAKE_AIRPLAY", it) }
     testLogging {
         events("failed")
         showStandardStreams = true
