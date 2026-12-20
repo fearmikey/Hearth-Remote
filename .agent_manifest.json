@@ -1,0 +1,48 @@
+{
+  "manifest_meta": {
+    "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets or build config change (see AGENTS.md).",
+    "last_updated": "2026-12-20",
+    "app_version": "0.1.0 (versionCode 1)"
+  },
+  "project": {
+    "name": "Hearth Remote",
+    "identifier_name": "HearthRemote (repo, rootProject.name, APK file prefix)",
+    "package_name": "com.fearmikey.hearthremote",
+    "license": "GPL-3.0-or-later",
+    "distribution_goal": "F-Droid. No Google Play Services, no proprietary/telemetry libraries, no prebuilt binaries.",
+    "purpose": "LAN-only Android remote for Apple TV: discovery, PIN pairing, remote control over the Companion link, now playing over the AirPlay 2 media-remote tunnel.",
+    "architecture_pattern": "Two modules: :core (pure Kotlin/JVM protocol code, public API in core/api/Api.kt) and :app (single-activity Compose MVVM, manual DI via AppContainer).",
+    "tech_stack": {
+      "language": "Kotlin 2.5",
+      "core": "Kotlin/JVM 17, kotlinx-coroutines, BouncyCastle bcprov-jdk18on 1.87 (lightweight API)",
+      "ui_framework": "Jetpack Compose, Material 3",
+      "build": "AGP 9.5.3, Gradle 9.6, compileSdk 37.1, targetSdk 37, minSdk 26"
+    }
+  },
+  "modules": {
+    "core_crypto": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/crypto/Crypto.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/crypto/Srp.kt"
+      ],
+      "description": "HKDF-SHA512, ChaCha20-Poly1305 (short nonces left-padded), SessionCipher (HAP8 = 4 zero bytes + LE64 counter for AirPlay; LE12 = LE96 counter for Companion), Ed25519/X25519, Apple SRP-6a 3072/SHA-512 client (byte conventions match srptools/pyatv)."
+    },
+    "core_hap": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/hap/Tlv8.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/hap/HapPairing.kt"
+      ],
+      "description": "TLV8 codec, transport-independent PairSetupClient (M1-M6, verifies device signature) and PairVerifyClient (M1-M4, deriveKey), HapCredentials serialized like pyatv (ltpk:ltsk:atv_id:client_id hex)."
+    },
+    "core_api": {
+      "files": [
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/api/Api.kt"
+      ],
+      "description": "Public types (AppleTv, ServiceRecord, RemoteControl, NowPlayingSource, PairingSession, enums) and HearthCore factories; each factory body is owned by one protocol package."
+    }
+  },
+  "tests": {
+    "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials"
+  },
+  "known_gaps_and_stubs": []
+}

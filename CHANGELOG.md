@@ -1,0 +1,8 @@
+# Changelog
+
+All notable changes to Hearth Remote are documented here.
+
+## [Unreleased]
+
+### Added
+- Apple SRP / HAP pairing core (TLV8, pair-setup, pair-verify).

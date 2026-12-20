@@ -1,0 +1,138 @@
+package com.fearmikey.hearthremote.core.api
+
+import com.fearmikey.hearthremote.core.hap.HapCredentials
+import kotlinx.coroutines.flow.StateFlow
+import java.io.Closeable
+
+// Public API of :core used by the Android app. Protocol code lives in companion/ (remote control,
+// apps, power, keyboard, touch) and airplay/ + mrp/ (now playing, artwork). Keep these types stable:
+// the app codes against them and its debug simulator implements them.
+
+/** One Apple TV found on the network (or added by address). [id] is stable across IP changes. */
+data class AppleTv(
+    val id: String,
+    val name: String,
+    val host: String,
+    val companionPort: Int? = null,
+    val airPlayPort: Int? = null,
+    /** Model identifier from TXT records, e.g. "AppleTV14,1". */
+    val model: String? = null,
+)
+
+/** A single mDNS service instance, as Android's NsdManager resolves it. */
+data class ServiceRecord(
+    /** "_companion-link._tcp" or "_airplay._tcp" (no trailing dot or ".local"). */
+    val type: String,
+    val instanceName: String,
+    val host: String,
+    val port: Int,
+    val txt: Map<String, String>,
+)
+
+sealed interface ConnectionState {
+    data object Connecting : ConnectionState
+    data object Connected : ConnectionState
+    /** [error] null = closed on purpose. */
+    data class Disconnected(val error: String? = null) : ConnectionState
+}
+
+/** PIN pairing with one protocol. [begin] makes the TV show a 4-digit PIN; [finish] submits it. */
+interface PairingSession : Closeable {
+    suspend fun begin()
+    suspend fun finish(pin: String): HapCredentials
+}
+
+enum class RemoteKey {
+    UP, DOWN, LEFT, RIGHT, SELECT, MENU, HOME, PLAY_PAUSE, VOLUME_UP, VOLUME_DOWN,
+    CHANNEL_UP, CHANNEL_DOWN, GUIDE, SCREENSAVER, CONTROL_CENTER, SIRI,
+}
+
+enum class PressType { TAP, DOUBLE_TAP, HOLD }
+
+enum class MediaCommand { PLAY, PAUSE, NEXT, PREVIOUS }
+
+enum class PowerState { ON, OFF, UNKNOWN }
+
+enum class TouchPhase { DOWN, MOVE, UP }
+
+data class LaunchableApp(val bundleId: String, val name: String)
+
+/** Text field focus on the TV (tvOS 15+). [text] is the field's current content when focused. */
+data class KeyboardState(val focused: Boolean = false, val text: String? = null)
+
+/** Remote control over the Companion link (port from _companion-link._tcp, usually 49153). */
+interface RemoteControl : Closeable {
+    val connectionState: StateFlow<ConnectionState>
+    val power: StateFlow<PowerState>
+    val keyboard: StateFlow<KeyboardState>
+
+    suspend fun press(key: RemoteKey, type: PressType = PressType.TAP)
+    suspend fun media(command: MediaCommand)
+
+    /** Touchpad event in a 1000 x 1000 virtual pad (0,0 top left). */
+    suspend fun touch(phase: TouchPhase, x: Int, y: Int)
+
+    suspend fun turnOn()
+    suspend fun turnOff()
+
+    suspend fun apps(): List<LaunchableApp>
+    suspend fun launch(bundleId: String)
+
+    suspend fun setText(text: String)
+    suspend fun appendText(text: String)
+    suspend fun clearText()
+}
+
+enum class PlaybackState { PLAYING, PAUSED, STOPPED, LOADING, UNKNOWN }
+
+data class NowPlaying(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val appBundleId: String? = null,
+    val appName: String? = null,
+    val state: PlaybackState = PlaybackState.UNKNOWN,
+    val durationSec: Double? = null,
+    /** Position at [positionTimestampMs] (wall clock); extrapolate with [rate] while playing. */
+    val positionSec: Double? = null,
+    val positionTimestampMs: Long = 0,
+    val rate: Double = 0.0,
+    /** Changes whenever the item's artwork changes; null when there is none. */
+    val artworkId: String? = null,
+)
+
+/** Now-playing info over the AirPlay 2 media-remote tunnel (port from _airplay._tcp, usually 7000). */
+interface NowPlayingSource : Closeable {
+    val connectionState: StateFlow<ConnectionState>
+    val nowPlaying: StateFlow<NowPlaying?>
+
+    /** Current item's artwork as encoded image bytes (JPEG/PNG), or null. */
+    suspend fun artwork(widthPx: Int): ByteArray?
+    suspend fun seek(positionSec: Double)
+}
+
+/**
+ * Factories the app calls. Each body is owned by one protocol package; see AGENTS.md.
+ * [clientName] is shown on the TV (Settings > Remotes and Devices), e.g. "Hearth Remote (Pixel 9)".
+ */
+object HearthCore {
+    /** Companion pairing: owned by companion/. */
+    fun companionPairing(host: String, port: Int, clientName: String): PairingSession =
+        throw NotImplementedError("companion pairing")
+
+    /** Companion remote session: owned by companion/. Suspends until pair-verify completes. */
+    suspend fun connectRemote(host: String, port: Int, credentials: HapCredentials, clientName: String): RemoteControl =
+        throw NotImplementedError("companion remote")
+
+    /** AirPlay pairing: owned by airplay/. */
+    fun airPlayPairing(host: String, port: Int, clientName: String): PairingSession =
+        throw NotImplementedError("airplay pairing")
+
+    /** Now-playing session: owned by airplay/ + mrp/. Suspends until the tunnel is up. */
+    suspend fun connectNowPlaying(host: String, port: Int, credentials: HapCredentials, clientName: String): NowPlayingSource =
+        throw NotImplementedError("now playing")
+
+    /** Turns resolved mDNS records into devices (merges companion + airplay of one box). Owned by discovery/. */
+    fun mergeRecords(records: List<ServiceRecord>): List<AppleTv> =
+        throw NotImplementedError("discovery merge")
+}
