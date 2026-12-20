@@ -45,14 +45,22 @@
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/Opack.kt",
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionFrames.kt",
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/KeyedArchive.kt",
-        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionMessages.kt"
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionMessages.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionConnection.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionPairingSession.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/companion/CompanionRemoteControl.kt"
       ],
-      "description": "Companion link protocol. Opack.kt: OPACK codec (pyatv-compatible back references). CompanionFrames.kt: 4-byte frame header (type + 24-bit BE length), FrameType codes, ChaCha20-Poly1305 with LE12 nonces and the header as AAD. KeyedArchive.kt: minimal bplist00 codec + RTI NSKeyedArchiver payloads (clear/insert text) and property reader for _tiD. CompanionMessages.kt: pure OPACK message builders (_systemInfo, _sessionStart, _interest, _hidC, _mcc, _hidT, _touchStart, _launchApp, _tiC), RemoteKey->HID map, press plans, touch/power mapping."
+      "description": "Companion link protocol. Opack.kt: OPACK codec (pyatv-compatible back references). CompanionFrames.kt: 4-byte frame header (type + 24-bit BE length), FrameType codes, ChaCha20-Poly1305 with LE12 nonces and the header as AAD. KeyedArchive.kt: minimal bplist00 codec + RTI NSKeyedArchiver payloads (clear/insert text) and property reader for _tiD. CompanionMessages.kt: pure OPACK message builders (_systemInfo, _sessionStart, _interest, _hidC, _mcc, _hidT, _touchStart, _launchApp, _tiC), RemoteKey->HID map, press plans, touch/power mapping. CompanionConnection.kt: blocking socket + serialized encrypted writes, auth exchange (PS_*/PV_* answered in *_Next). CompanionPairingSession.kt: HearthCore.companionPairing (PS_Start/PS_Next with {_pd, _pwTy:1}, M5 carries an encrypted Name TLV = OPACK {name}). CompanionRemoteControl.kt: HearthCore.connectRemote: pair-verify (PV_Start {_pd, _auTy:4}), ChaCha keys HKDF(salt \"\", ClientEncrypt-main out / ServerEncrypt-main in), session start (_systemInfo, _touchStart, _sessionStart, TVRCSessionStart, _tiStart, _interest _iMC/SystemStatus/TVSystemStatus, FetchAttentionState), reader coroutine matching responses by _x and events by _t=1, HID presses (tap/double/hold), _mcc, _hidT touch, Wake/Sleep, apps/_launchApp, RTI text (stop/start session, _tiC clear/insert), close() sends deregister/_sessionStop/_touchStop/_tiStop on a background thread, half-closes and lingers up to 1 s."
     }
   },
   "tests": {
     "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials",
-    "unit_companion": "core/src/test/kotlin/com/fearmikey/hearthremote/core/companion/OpackTest.kt, CompanionFramesTest.kt, KeyedArchiveTest.kt, CompanionMessagesTest.kt: golden bytes from pyatv (opack.pack, Chacha20Cipher frames, HKDF session keys, plistlib RTI payloads), builders and mappings"
+    "unit_companion": "core/src/test/kotlin/com/fearmikey/hearthremote/core/companion/OpackTest.kt, CompanionFramesTest.kt, KeyedArchiveTest.kt, CompanionMessagesTest.kt: golden bytes from pyatv (opack.pack, Chacha20Cipher frames, HKDF session keys, plistlib RTI payloads), builders and mappings; CompanionSessionTest.kt: session logic against an in-process scripted peer (setup order, xid matching, events, _em errors, socket loss -> Disconnected(error), idempotent close + goodbye frames); CompanionFakeDeviceE2ETest.kt: opt-in (HEARTH_FAKE_ATV=host:port[,fake-log]) against pyatv scripts/fake_device.py --companion --debug: pair (PIN 1111, wrong PIN, bad credentials), every key, double tap/hold, media, apps, launch, text set/append/clear, swipe, power off/on, close"
   },
-  "known_gaps_and_stubs": []
+  "known_gaps_and_stubs": [
+    "Companion: RemoteKey.SIRI throws UnsupportedOperationException (needs a microphone audio stream; pyatv has no Siri support either).",
+    "Companion: turnOn/turnOff update the power flow optimistically; the TV's SystemStatus/TVSystemStatus events correct it. Behavior on real tvOS not verified yet.",
+    "Companion: setText/appendText/clearText are silent no-ops when no text field is focused (no _tiD in the _tiStart reply).",
+    "Companion: only verified against pyatv's fake device, not a real Apple TV."
+  ]
 }

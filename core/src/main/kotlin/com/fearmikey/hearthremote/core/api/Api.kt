@@ -118,11 +118,11 @@ interface NowPlayingSource : Closeable {
 object HearthCore {
     /** Companion pairing: owned by companion/. */
     fun companionPairing(host: String, port: Int, clientName: String): PairingSession =
-        throw NotImplementedError("companion pairing")
+        com.fearmikey.hearthremote.core.companion.CompanionPairingSession(host, port, clientName)
 
     /** Companion remote session: owned by companion/. Suspends until pair-verify completes. */
     suspend fun connectRemote(host: String, port: Int, credentials: HapCredentials, clientName: String): RemoteControl =
-        throw NotImplementedError("companion remote")
+        com.fearmikey.hearthremote.core.companion.CompanionRemoteControl.connect(host, port, credentials, clientName)
 
     /** AirPlay pairing: owned by airplay/. */
     fun airPlayPairing(host: String, port: Int, clientName: String): PairingSession =

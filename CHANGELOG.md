@@ -7,3 +7,4 @@ All notable changes to Hearth Remote are documented here.
 ### Added
 - Apple SRP / HAP pairing core (TLV8, pair-setup, pair-verify).
 - Companion link codecs: OPACK, frame encryption, RTI keyboard archives, message builders.
+- Companion pairing and remote control: buttons, touch, media commands, power, apps, keyboard.

@@ -1,0 +1,144 @@
+package com.fearmikey.hearthremote.core.companion
+
+import com.fearmikey.hearthremote.core.api.ConnectionState
+import com.fearmikey.hearthremote.core.api.PowerState
+import com.fearmikey.hearthremote.core.api.RemoteKey
+import com.fearmikey.hearthremote.core.api.TouchPhase
+import com.fearmikey.hearthremote.core.crypto.hexToBytes
+import com.fearmikey.hearthremote.core.hap.HapCredentials
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.Collections
+
+/**
+ * Session logic against a scripted in-process peer speaking plain (unencrypted) frames:
+ * request/response matching by `_x`, events, error replies and socket loss.
+ */
+class CompanionSessionTest {
+    private val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    private val received = Collections.synchronizedList(mutableListOf<Map<*, *>>())
+    @Volatile private var peer: Socket? = null
+    private val creds = HapCredentials(ByteArray(32), ByteArray(32), "TV".toByteArray(), "PHONE".toByteArray())
+
+    private val tiD = KeyedArchiveTestData.FAKE_TI_D.hexToBytes()
+
+    private fun startPeer() = Thread {
+        val s = server.accept()
+        peer = s
+        val out = s.getOutputStream()
+        fun send(m: Map<String, Any?>) = synchronized(out) { out.write(CompanionFrames.encode(FrameType.E_OPACK, Opack.encode(m))); out.flush() }
+        try {
+            while (true) {
+                val f = CompanionFrames.read(s.getInputStream()) ?: break
+                val m = Opack.decode(f.payload) as Map<*, *>
+                received.add(m)
+                if (m["_t"] != 2L) continue
+                val id = m["_i"] as String
+                val content: Map<String, Any?> = when (id) {
+                    "_sessionStart" -> mapOf("_sid" to 7)
+                    "FetchAttentionState" -> mapOf("state" to 1)
+                    "FetchLaunchableApplicationsEvent" -> mapOf("com.b" to "Bravo", "com.a" to "Alpha")
+                    else -> emptyMap()
+                }
+                if (id == "_launchApp") {
+                    send(linkedMapOf("_i" to id, "_x" to m["_x"], "_t" to 3, "_ec" to 1, "_em" to "No such app"))
+                    continue
+                }
+                // Answer out of order with an unrelated event in between to exercise xid matching.
+                send(linkedMapOf("_i" to "_iMC", "_x" to 1234, "_t" to 1, "_c" to mapOf("_mcF" to 256)))
+                send(linkedMapOf("_i" to id, "_x" to m["_x"], "_t" to 3, "_c" to content))
+                if (id == "_hidC" && (m["_c"] as Map<*, *>)["_hidC"] == 2L && (m["_c"] as Map<*, *>)["_hBtS"] == 2L) {
+                    send(linkedMapOf("_i" to "SystemStatus", "_x" to 1, "_t" to 1, "_c" to mapOf("state" to 3)))
+                    send(linkedMapOf("_i" to "_tiStarted", "_x" to 2, "_t" to 1, "_c" to mapOf("_tiD" to tiD)))
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            s.close()
+        }
+    }.apply { isDaemon = true; start() }
+
+    @After fun tearDown() {
+        server.close()
+        peer?.close()
+    }
+
+    private suspend fun connect(): CompanionRemoteControl {
+        startPeer()
+        val conn = CompanionConnection.open("127.0.0.1", server.localPort)
+        return CompanionRemoteControl.startSession(conn, creds, "Test Phone")
+    }
+
+    @Test fun sessionSetupEventsErrorsAndSocketLoss() = runBlocking {
+        withTimeout(20_000) {
+            val remote = connect()
+            assertEquals(ConnectionState.Connected, remote.connectionState.value)
+            assertEquals(PowerState.OFF, remote.power.value) // FetchAttentionState state 1
+            assertEquals(false, remote.keyboard.value.focused) // _tiStart answered without _tiD
+
+            val deadline = System.currentTimeMillis() + 3000
+            while (received.size < 9 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            val ids = received.map { it["_i"] }
+            assertEquals(
+                listOf("_systemInfo", "_touchStart", "_sessionStart", "TVRCSessionStart", "_tiStart", "_interest",
+                    "FetchAttentionState", "_interest", "_interest"),
+                ids,
+            )
+            val sys = received[0]["_c"] as Map<*, *>
+            assertEquals("Test Phone", sys["name"])
+            assertEquals(CompanionMessages.stableRpId("PHONE".toByteArray()), sys["_i"])
+            val regs = received.filter { it["_i"] == "_interest" }.map { ((it["_c"] as Map<*, *>)["_regEvents"] as List<*>).single() }
+            assertEquals(listOf("_iMC", "SystemStatus", "TVSystemStatus"), regs)
+
+            // Releasing DOWN triggers a SystemStatus + _tiStarted push from the peer.
+            remote.press(RemoteKey.DOWN)
+            withTimeout(2000) { remote.power.first { it == PowerState.ON } }
+            val kb = withTimeout(2000) { remote.keyboard.first { it.focused } }
+            assertEquals("Fake Companion Keyboard Text", kb.text)
+
+            assertEquals(listOf("Alpha", "Bravo"), remote.apps().map { it.name })
+            try {
+                remote.launch("com.missing")
+                fail("error reply should throw")
+            } catch (e: CompanionException) {
+                assertTrue(e.message!!.contains("No such app"))
+            }
+            remote.touch(TouchPhase.DOWN, 10, 20)
+
+            peer!!.close() // the TV goes away
+            val state = withTimeout(3000) { remote.connectionState.first { it is ConnectionState.Disconnected } }
+            assertTrue((state as ConnectionState.Disconnected).error != null)
+            try {
+                remote.press(RemoteKey.UP)
+                fail("press after socket loss should fail")
+            } catch (_: CompanionException) {
+            }
+            remote.close()
+            assertEquals(state, remote.connectionState.value) // close() after loss keeps the error
+        }
+    }
+
+    @Test fun closeIsIdempotentAndSaysGoodbye() = runBlocking {
+        withTimeout(20_000) {
+            val remote = connect()
+            remote.close()
+            remote.close()
+            assertEquals(ConnectionState.Disconnected(null), remote.connectionState.value)
+            val deadline = System.currentTimeMillis() + 3000
+            while (received.none { it["_i"] == "_sessionStop" } && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            val stop = received.first { it["_i"] == "_sessionStop" }["_c"] as Map<*, *>
+            assertEquals((7L shl 32), (stop["_sid"] as Long) and (0xFFFFFFFFL shl 32))
+            assertTrue(received.any { it["_i"] == "_touchStop" })
+            assertTrue(received.any { it["_i"] == "_interest" && (it["_c"] as Map<*, *>).containsKey("_deregEvents") })
+        }
+    }
+}
