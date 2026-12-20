@@ -69,7 +69,9 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
             deviceName = e?.name.orEmpty(),
             step = if (nowPlayingOnly) PairStep.AIRPLAY_INTRO else PairStep.COMPANION,
             pinHint = e?.let { Simulators.pinHint(it.host) },
-            airPlayAvailable = e?.airPlayPort != null || e?.manual == true,
+            // Every tvOS Apple TV has AirPlay; discovery may just not have resolved its record yet
+            // (it often comes in after the Companion one), so step 2 is always offered (with Skip).
+            airPlayAvailable = e != null,
         )
         if (e == null) {
             _state.update { it.copy(phase = PairPhase.FAILED, error = CoreError.UNREACHABLE) }
@@ -112,6 +114,8 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
                 withTimeout(TIMEOUT_MS) { s.begin() }
                 _state.update { it.copy(phase = PairPhase.ENTER_PIN) }
             } catch (t: Throwable) {
+                val port = if (step == PairStep.COMPANION) e.companionPort ?: DEFAULT_COMPANION_PORT else e.airPlayPort ?: DEFAULT_AIRPLAY_PORT
+                android.util.Log.w("HearthRemote", "pairing $step: begin at ${e.host}:$port failed", t)
                 fail(t)
             }
         }

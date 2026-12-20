@@ -151,9 +151,13 @@ class CompanionRemoteControl private constructor(
     override suspend fun press(key: RemoteKey, type: PressType) {
         val plan = CompanionMessages.pressPlanFor(key, type)
             ?: throw UnsupportedOperationException("$key needs an audio stream and isn't supported over the Companion link")
+        val t0 = System.nanoTime()
+        fun ms() = (System.nanoTime() - t0) / 1_000_000
         hidLock.withLock {
+            CompanionLog.d("press $key/$type: lock after ${ms()} ms")
             for (step in plan) {
                 request("_hidC", CompanionMessages.hid(step.command, step.down))
+                CompanionLog.d("press $key: ${step.command} ${if (step.down) "down" else "up"} acked at ${ms()} ms")
                 if (step.delayAfterMs > 0) delay(step.delayAfterMs)
             }
         }

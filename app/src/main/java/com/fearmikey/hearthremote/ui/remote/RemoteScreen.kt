@@ -194,7 +194,7 @@ fun RemoteScreen(
                             else if (power == PowerState.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (entry?.airPlayPort != null || entry?.manual == true) {
+                    if (entry != null) {
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -244,8 +244,7 @@ fun RemoteScreen(
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 NowPlayingStatus.Connecting -> Unit
-                NowPlayingStatus.Unpaired -> if (connected && !settings.nowPlayingHintDismissed && entry != null && !entry.nowPlayingPaired &&
-                    (entry.airPlayPort != null || entry.manual)
+                NowPlayingStatus.Unpaired -> if (connected && !settings.nowPlayingHintDismissed && entry != null && !entry.nowPlayingPaired
                 ) {
                     NudgeCard(
                         icon = Icons.Default.MusicNote,

@@ -49,6 +49,7 @@ class HearthRemoteApp : Application() {
         // Debug builds: send the AirPlay/now-playing protocol trace to logcat (tag HearthNP) for field testing.
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             com.fearmikey.hearthremote.core.airplay.NowPlayingLog.sink = { android.util.Log.d("HearthNP", it) }
+            com.fearmikey.hearthremote.core.companion.CompanionLog.sink = { android.util.Log.d("HearthRC", it) }
         }
     }
 }
