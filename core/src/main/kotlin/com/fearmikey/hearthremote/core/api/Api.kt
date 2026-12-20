@@ -66,6 +66,13 @@ interface RemoteControl : Closeable {
     val power: StateFlow<PowerState>
     val keyboard: StateFlow<KeyboardState>
 
+    /**
+     * Whether the TV can change the volume (`_iMC` media control flags). False when its Volume
+     * Control is set to infrared or HDMI-CEC is off: volume key presses are then ignored by the TV,
+     * only the physical remote can change it. Null until the TV has said.
+     */
+    val volumeControl: StateFlow<Boolean?>
+
     suspend fun press(key: RemoteKey, type: PressType = PressType.TAP)
     suspend fun media(command: MediaCommand)
 

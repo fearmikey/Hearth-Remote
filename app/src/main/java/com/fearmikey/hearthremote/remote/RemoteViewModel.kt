@@ -92,6 +92,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, PowerState.UNKNOWN)
     val keyboard: StateFlow<KeyboardState> = remote.flatMapLatest { it?.keyboard ?: flowOf(KeyboardState()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, KeyboardState())
+    /** False when the connected TV can't change the volume (see RemoteControl.volumeControl). */
+    val volumeControl: StateFlow<Boolean?> = remote.flatMapLatest { it?.volumeControl ?: flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val nowPlaying: StateFlow<NowPlaying?> = source.flatMapLatest { it?.nowPlaying ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

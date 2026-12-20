@@ -92,6 +92,11 @@
     <string name="remote_volume_up">Volume +</string>
     <string name="remote_apps">Apps</string>
     <string name="remote_keyboard">Keyboard</string>
+    <string name="remote_volume_unavailable">This Apple TV can’t change the volume</string>
+    <string name="remote_volume_unavailable_why">Why?</string>
+    <string name="remote_volume_help_title">Volume isn’t available</string>
+    <string name="remote_volume_help_body">This Apple TV says it can’t change your TV’s volume, so it ignores volume buttons from phones. That happens when its volume is controlled by infrared, which only the physical Siri Remote can send.\n\nTo use volume here, on the Apple TV open Settings › Remotes and Devices, turn on Control TVs and Receivers, and set Volume Control to Auto. Your TV must support HDMI-CEC.\n\nYour phone’s volume keys control the phone while volume isn’t available.</string>
+    <string name="remote_volume_help_ok">Got it</string>
 
     <!-- Now playing -->
     <string name="np_nothing">Nothing playing</string>

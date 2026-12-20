@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,7 +120,11 @@ fun RemoteScreen(
     val artwork by vm.artwork.collectAsState()
     val apps by vm.apps.collectAsState()
     val connected = status == RemoteStatus.Connected
-
+    val volumeControl by vm.volumeControl.collectAsState()
+    // Unknown (null) counts as available: only a TV that said "no volume" greys the buttons out.
+    val volumeUnavailable = connected && volumeControl == false
+    val volumeEnabled = connected && !volumeUnavailable
+    var showVolumeHelp by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
     val haptics by rememberUpdatedState(settings.haptics)
     fun buzz() { if (haptics) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
@@ -130,9 +135,10 @@ fun RemoteScreen(
         view.keepScreenOn = settings.keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
-    // Hardware volume keys change the TV's volume while connected (setting).
-    DisposableEffect(settings.volumeKeys, connected) {
-        VolumeKeyBridge.handler = if (settings.volumeKeys && connected) {
+    // Hardware volume keys change the TV's volume while connected (setting). When the TV can't
+    // change the volume they stay with the phone instead of being swallowed.
+    DisposableEffect(settings.volumeKeys, volumeEnabled) {
+        VolumeKeyBridge.handler = if (settings.volumeKeys && volumeEnabled) {
             { up -> vm.press(if (up) RemoteKey.VOLUME_UP else RemoteKey.VOLUME_DOWN) }
         } else null
         onDispose { VolumeKeyBridge.handler = null }
@@ -285,12 +291,35 @@ fun RemoteScreen(
                 RemoteButton(Icons.Default.Tune, stringResource(R.string.remote_control_center), { press(RemoteKey.CONTROL_CENTER) }, enabled = connected)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                RemoteButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_volume_down), { press(RemoteKey.VOLUME_DOWN) }, enabled = connected)
-                RemoteButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_volume_up), { press(RemoteKey.VOLUME_UP) }, enabled = connected)
+                RemoteButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_volume_down), { press(RemoteKey.VOLUME_DOWN) }, enabled = volumeEnabled)
+                RemoteButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_volume_up), { press(RemoteKey.VOLUME_UP) }, enabled = volumeEnabled)
                 RemoteButton(Icons.Default.Apps, stringResource(R.string.remote_apps), { buzz(); vm.loadApps(); showApps = true }, enabled = connected)
                 RemoteButton(Icons.Default.Keyboard, stringResource(R.string.remote_keyboard), { buzz(); keyboardAuto = false; showKeyboard = true }, enabled = connected)
             }
+            if (volumeUnavailable) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.remote_volume_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { showVolumeHelp = true }) { Text(stringResource(R.string.remote_volume_unavailable_why)) }
+                }
+            }
         }
+    }
+
+    if (showVolumeHelp) {
+        AlertDialog(
+            onDismissRequest = { showVolumeHelp = false },
+            title = { Text(stringResource(R.string.remote_volume_help_title)) },
+            text = { Text(stringResource(R.string.remote_volume_help_body)) },
+            confirmButton = { TextButton(onClick = { showVolumeHelp = false }) { Text(stringResource(R.string.remote_volume_help_ok)) } },
+        )
     }
 
     if (showApps) {

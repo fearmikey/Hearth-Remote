@@ -52,6 +52,7 @@ class CompanionRemoteControl private constructor(
     private val state = MutableStateFlow<ConnectionState>(ConnectionState.Connecting)
     private val powerState = MutableStateFlow(PowerState.UNKNOWN)
     private val keyboardState = MutableStateFlow(KeyboardState())
+    private val volumeState = MutableStateFlow<Boolean?>(null)
     private val xid = AtomicLong(Random.nextLong(0, 0x10000))
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<Map<*, *>>>()
     private val subscribed = mutableListOf<String>()
@@ -67,6 +68,7 @@ class CompanionRemoteControl private constructor(
     override val connectionState: StateFlow<ConnectionState> = state.asStateFlow()
     override val power: StateFlow<PowerState> = powerState.asStateFlow()
     override val keyboard: StateFlow<KeyboardState> = keyboardState.asStateFlow()
+    override val volumeControl: StateFlow<Boolean?> = volumeState.asStateFlow()
 
     companion object {
         const val REQUEST_TIMEOUT_MS = 5000L
@@ -341,6 +343,10 @@ class CompanionRemoteControl private constructor(
             "SystemStatus", "TVSystemStatus" -> {
                 val p = CompanionMessages.powerFromSystemStatus(content?.get("state") as? Long)
                 if (p != PowerState.UNKNOWN) powerState.value = p
+            }
+            "_iMC" -> CompanionMessages.volumeFromMediaControlFlags(content)?.let {
+                if (volumeState.value != it) CompanionLog.d("volume control ${if (it) "available" else "not available"} (_mcF=${content?.get("_mcF")})")
+                volumeState.value = it
             }
             "_tiStarted" -> applyTextInput(content)
             "_tiStopped" -> keyboardState.value = KeyboardState(focused = false)
