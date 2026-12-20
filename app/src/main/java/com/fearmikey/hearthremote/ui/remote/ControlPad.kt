@@ -49,19 +49,22 @@ import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.core.api.RemoteKey
 import com.fearmikey.hearthremote.core.api.TouchPhase
 import com.fearmikey.hearthremote.data.SwipeMode
+import com.fearmikey.hearthremote.data.TouchSensitivity
 import com.fearmikey.hearthremote.remote.classifySwipe
 import com.fearmikey.hearthremote.remote.isTap
-import com.fearmikey.hearthremote.remote.padPoint
+import com.fearmikey.hearthremote.remote.PadTouch
+import com.fearmikey.hearthremote.remote.PadTouchMapper
 import kotlin.math.abs
 
 /**
  * Touchpad. [SwipeMode.TOUCH]: once a finger moves past the touch slop, DOWN / MOVE / UP go to the
- * TV's 1000 x 1000 pad (like the Siri Remote's surface). [SwipeMode.ARROWS]: one arrow press per
+ * TV's 1000 x 1000 pad as relative, [sensitivity]-scaled motion (see PadTouchMapper). [SwipeMode.ARROWS]: one arrow press per
  * swipe. A short touch that doesn't move is a tap: SELECT.
  */
 @Composable
 fun Touchpad(
     swipeMode: SwipeMode,
+    sensitivity: TouchSensitivity,
     onTouch: (TouchPhase, Int, Int) -> Unit,
     onArrow: (RemoteKey) -> Unit,
     onSelect: () -> Unit,
@@ -79,8 +82,10 @@ fun Touchpad(
                 finger?.let { drawCircle(glow.copy(alpha = 0.18f), radius = 46.dp.toPx(), center = it) }
                 finger?.let { drawCircle(glow.copy(alpha = 0.35f), radius = 18.dp.toPx(), center = it) }
             }
-            .pointerInput(swipeMode) {
+            .pointerInput(swipeMode, sensitivity) {
                 val slop = viewConfiguration.touchSlop
+                val mapper = PadTouchMapper(sensitivity.unitsPerDp / density)
+                fun send(events: List<PadTouch>) = events.forEach { onTouch(it.phase, it.x, it.y) }
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
@@ -88,16 +93,14 @@ fun Touchpad(
                     val t0 = down.uptimeMillis
                     var streaming = false
                     finger = start
-                    fun map(o: Offset) = padPoint(o.x, o.y, size.width, size.height)
                     while (true) {
                         val event = awaitPointerEvent()
                         val ch = event.changes.firstOrNull { it.id == down.id } ?: break
                         val dx = ch.position.x - start.x
                         val dy = ch.position.y - start.y
                         if (!ch.pressed) {
-                            val (x, y) = map(ch.position)
                             when {
-                                streaming -> onTouch(TouchPhase.UP, x, y)
+                                streaming -> send(mapper.up())
                                 isTap(dx, dy, ch.uptimeMillis - t0, slop) -> onSelect()
                                 swipeMode == SwipeMode.ARROWS -> classifySwipe(dx, dy, slop * 2)?.let(onArrow)
                             }
@@ -109,13 +112,10 @@ fun Touchpad(
                         if (swipeMode == SwipeMode.TOUCH) {
                             if (!streaming && (abs(dx) > slop || abs(dy) > slop)) {
                                 streaming = true
-                                val (sx, sy) = map(start)
-                                onTouch(TouchPhase.DOWN, sx, sy)
+                                // Start at the touch-down point so the slop distance isn't lost.
+                                send(mapper.down(start.x, start.y))
                             }
-                            if (streaming) {
-                                val (x, y) = map(ch.position)
-                                onTouch(TouchPhase.MOVE, x, y)
-                            }
+                            if (streaming) send(mapper.move(ch.position.x, ch.position.y))
                         }
                     }
                     finger = null
@@ -178,7 +178,7 @@ private fun ArrowButton(rotation: Float, label: Int, size: Dp, modifier: Modifie
     }
 }
 
-/** Round remote button with a small label; [onLongClick] for hold actions (Home -> app switcher). */
+/** Round remote button with a small label; [onLongClick] for hold actions (Home -> Control Center). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RemoteButton(

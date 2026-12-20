@@ -20,12 +20,20 @@ class CompanionMessagesTest {
             RemoteKey.MENU to 5, RemoteKey.SELECT to 6, RemoteKey.HOME to 7, RemoteKey.VOLUME_UP to 8,
             RemoteKey.VOLUME_DOWN to 9, RemoteKey.SCREENSAVER to 11, RemoteKey.PLAY_PAUSE to 14,
             RemoteKey.CHANNEL_UP to 15, RemoteKey.CHANNEL_DOWN to 16, RemoteKey.GUIDE to 17,
-            RemoteKey.CONTROL_CENTER to 19,
+            RemoteKey.CONTROL_CENTER to 7,
         )
         for (key in RemoteKey.entries) {
             assertEquals(key.name, expected[key], CompanionMessages.hidFor(key)?.code)
         }
         assertNull(CompanionMessages.hidFor(RemoteKey.SIRI))
+    }
+
+    @Test fun controlCenterIsAlwaysAHomeHold() {
+        val h = HidCommand.HOME
+        val hold = listOf(HidStep(h, true, 1000), HidStep(h, false))
+        for (type in PressType.entries) assertEquals(hold, CompanionMessages.pressPlanFor(RemoteKey.CONTROL_CENTER, type))
+        assertEquals(listOf(HidStep(h, true), HidStep(h, false)), CompanionMessages.pressPlanFor(RemoteKey.HOME, PressType.TAP))
+        assertNull(CompanionMessages.pressPlanFor(RemoteKey.SIRI, PressType.TAP))
     }
 
     @Test fun pressPlansFollowPyatv() {

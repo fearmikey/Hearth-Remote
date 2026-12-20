@@ -138,6 +138,12 @@
     <string name="settings_swipe_arrows">Arrows</string>
     <string name="settings_swipe_touch_desc">Swipes are sent as touch movements, like the touch surface of a TV remote.</string>
     <string name="settings_swipe_arrows_desc">Each swipe moves one step in its direction.</string>
+    <string name="settings_touch_sensitivity">Touchpad speed</string>
+    <string name="settings_touch_low">Low</string>
+    <string name="settings_touch_medium">Medium</string>
+    <string name="settings_touch_high">High</string>
+    <string name="settings_touch_max">Max</string>
+    <string name="settings_touch_sensitivity_desc">How far the TV moves for a swipe. Higher scrubs farther through a movie with less finger travel. A long swipe keeps going past the edge of the pad.</string>
     <string name="settings_devices">Devices</string>
     <string name="settings_no_devices">No saved Apple TVs yet.</string>
     <!-- %1$s: model, %2$s: address -->

@@ -6,6 +6,12 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** What a swipe on the touchpad sends: live touch events (like the Siri Remote) or one arrow press. */
 enum class SwipeMode { TOUCH, ARROWS }
 
+/**
+ * Touchpad speed: TV pad units (of 1000) per dp of finger travel. The Siri Remote's surface is
+ * about 30 mm wide, roughly 9 units per dp; a phone pad mapped 1:1 gives only about 3.
+ */
+enum class TouchSensitivity(val unitsPerDp: Float) { LOW(3.5f), MEDIUM(5f), HIGH(7f), MAX(10f) }
+
 /** Control surface on the remote screen. */
 enum class PadMode { TOUCHPAD, DPAD }
 
@@ -22,6 +28,7 @@ data class AppSettings(
     /** Keep the phone screen on while the remote screen is open. */
     val keepScreenOn: Boolean = true,
     val swipeMode: SwipeMode = SwipeMode.TOUCH,
+    val touchSensitivity: TouchSensitivity = TouchSensitivity.HIGH,
     val padMode: PadMode = PadMode.TOUCHPAD,
     /** The first-run setup guide was shown (it opens by itself only once). */
     val setupGuideShown: Boolean = false,
@@ -47,6 +54,7 @@ object SettingsCodec {
     const val KEEP_ON = P + "keep_screen_on"
     const val SWIPE = P + "swipe_mode"
     const val PAD = P + "pad_mode"
+    const val TOUCH_SENS = P + "touch_sensitivity"
     const val SETUP_SHOWN = P + "setup_guide_shown"
     const val SETUP_BANNER = P + "setup_banner_dismissed"
     const val NP_HINT = P + "now_playing_hint_dismissed"
@@ -64,6 +72,7 @@ object SettingsCodec {
             keepScreenOn = bool(KEEP_ON, d.keepScreenOn),
             swipeMode = enumOr(values[SWIPE], d.swipeMode),
             padMode = enumOr(values[PAD], d.padMode),
+            touchSensitivity = enumOr(values[TOUCH_SENS], d.touchSensitivity),
             setupGuideShown = bool(SETUP_SHOWN, d.setupGuideShown),
             setupBannerDismissed = bool(SETUP_BANNER, d.setupBannerDismissed),
             nowPlayingHintDismissed = bool(NP_HINT, d.nowPlayingHintDismissed),
@@ -80,6 +89,7 @@ object SettingsCodec {
         KEEP_ON to s.keepScreenOn,
         SWIPE to s.swipeMode.name,
         PAD to s.padMode.name,
+        TOUCH_SENS to s.touchSensitivity.name,
         SETUP_SHOWN to s.setupGuideShown,
         SETUP_BANNER to s.setupBannerDismissed,
         NP_HINT to s.nowPlayingHintDismissed,

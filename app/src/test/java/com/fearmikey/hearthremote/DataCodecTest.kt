@@ -6,6 +6,7 @@ import com.fearmikey.hearthremote.data.PadMode
 import com.fearmikey.hearthremote.data.SavedDevice
 import com.fearmikey.hearthremote.data.SettingsCodec
 import com.fearmikey.hearthremote.data.SwipeMode
+import com.fearmikey.hearthremote.data.TouchSensitivity
 import com.fearmikey.hearthremote.data.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +19,7 @@ class DataCodecTest {
     fun settingsRoundTrip() {
         val s = AppSettings(
             themeMode = ThemeMode.DARK, dynamicColor = false, pureBlack = true, haptics = false,
-            volumeKeys = false, keepScreenOn = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD,
+            volumeKeys = false, keepScreenOn = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
             setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, showDemoDevice = false,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
@@ -43,6 +44,7 @@ class DataCodecTest {
         assertFalse(d.pureBlack)
         assertEquals(SwipeMode.TOUCH, d.swipeMode)
         assertEquals(PadMode.TOUCHPAD, d.padMode)
+        assertEquals(TouchSensitivity.HIGH, d.touchSensitivity)
     }
 
     private val full = SavedDevice(

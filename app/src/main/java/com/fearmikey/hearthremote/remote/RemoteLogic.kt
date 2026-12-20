@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import com.fearmikey.hearthremote.core.api.NowPlaying
 import com.fearmikey.hearthremote.core.api.PlaybackState
 import com.fearmikey.hearthremote.core.api.RemoteKey
+import com.fearmikey.hearthremote.core.api.TouchPhase
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -17,6 +18,59 @@ fun padPoint(x: Float, y: Float, width: Int, height: Int): Pair<Int, Int> {
     val px = (x / width * PAD_SIZE).roundToInt().coerceIn(0, PAD_SIZE)
     val py = (y / height * PAD_SIZE).roundToInt().coerceIn(0, PAD_SIZE)
     return px to py
+}
+
+/** One touch event for the TV's pad. */
+data class PadTouch(val phase: TouchPhase, val x: Int, val y: Int)
+
+/**
+ * Relative touchpad, like a laptop trackpad: finger travel is scaled by [unitsPerPx] (pad units per
+ * screen pixel) instead of mapping the phone pad 1:1 onto the TV's 1000 x 1000 surface, which made
+ * swipes too short to scrub a movie. Each touch starts at the pad center. When the virtual finger
+ * reaches an edge it lifts and touches down again on the opposite side ("clutch"), so one long
+ * swipe keeps scrubbing the way repeated swipes on the Siri Remote do.
+ */
+class PadTouchMapper(private val unitsPerPx: Float) {
+    private var x = CENTER
+    private var y = CENTER
+    private var lastPx = 0f
+    private var lastPy = 0f
+
+    fun down(px: Float, py: Float): List<PadTouch> {
+        x = CENTER; y = CENTER; lastPx = px; lastPy = py
+        return listOf(PadTouch(TouchPhase.DOWN, x.roundToInt(), y.roundToInt()))
+    }
+
+    fun move(px: Float, py: Float): List<PadTouch> {
+        val out = mutableListOf<PadTouch>()
+        var nx = x + (px - lastPx) * unitsPerPx
+        var ny = y + (py - lastPy) * unitsPerPx
+        lastPx = px; lastPy = py
+        val clutchX = nx < 0f || nx > PAD_SIZE
+        val clutchY = ny < 0f || ny > PAD_SIZE
+        if (clutchX || clutchY) {
+            val ex = nx.coerceIn(0f, PAD_SIZE.toFloat())
+            val ey = ny.coerceIn(0f, PAD_SIZE.toFloat())
+            out += PadTouch(TouchPhase.MOVE, ex.roundToInt(), ey.roundToInt())
+            out += PadTouch(TouchPhase.UP, ex.roundToInt(), ey.roundToInt())
+            // Re-enter on the far side of the clutched axis (keeps going the same way), the other axis stays.
+            nx = if (clutchX) (if (nx > PAD_SIZE) REENTRY_LOW else REENTRY_HIGH) else ex
+            ny = if (clutchY) (if (ny > PAD_SIZE) REENTRY_LOW else REENTRY_HIGH) else ey
+            out += PadTouch(TouchPhase.DOWN, nx.roundToInt(), ny.roundToInt())
+        } else {
+            out += PadTouch(TouchPhase.MOVE, nx.roundToInt(), ny.roundToInt())
+        }
+        x = nx; y = ny
+        return out
+    }
+
+    fun up(): List<PadTouch> = listOf(PadTouch(TouchPhase.UP, x.roundToInt(), y.roundToInt()))
+
+    private companion object {
+        const val CENTER = PAD_SIZE / 2f
+        const val REENTRY_LOW = PAD_SIZE * 0.15f
+        const val REENTRY_HIGH = PAD_SIZE * 0.85f
+    }
 }
 
 /**

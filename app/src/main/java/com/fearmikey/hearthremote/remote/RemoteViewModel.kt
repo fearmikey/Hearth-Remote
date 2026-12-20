@@ -111,7 +111,17 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var sessionJob: Job? = null
+    private var npJob: Job? = null
     private var textJob: Job? = null
+
+    /** True while the remote screen is started (visible). */
+    private var foreground = false
+    /** Closes the session a while after the screen stops (phone locked, app in background). */
+    private var idleCloseJob: Job? = null
+    /** The session was closed because the screen was stopped; [onForeground] reconnects it. */
+    private var suspended = false
+    /** Automatic reconnects since the last successful connect; capped so a dead TV doesn't loop. */
+    private var autoRetries = 0
     private val touches = Channel<Triple<TouchPhase, Int, Int>>(Channel.UNLIMITED)
 
     init {
@@ -142,7 +152,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Connects to [id] unless this session already belongs to it. */
     fun open(id: String) {
-        if (deviceId == id && _status.value !is RemoteStatus.Failed) return
+        if (deviceId == id && !suspended && _status.value !is RemoteStatus.Failed) return
         close()
         deviceId = id
         connect()
@@ -151,6 +161,68 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun reconnect() {
         close(keepId = true)
         connect()
+    }
+
+    /**
+     * The remote screen became visible (app opened, phone unlocked). Cancels a pending idle close and
+     * reconnects whatever dropped while the phone was locked: the whole session, or only now playing.
+     */
+    fun onForeground() {
+        foreground = true
+        idleCloseJob?.cancel()
+        idleCloseJob = null
+        if (deviceId == null) return
+        val remoteDead = remote.value?.connectionState?.value is ConnectionState.Disconnected
+        val st = _status.value
+        when {
+            suspended || remoteDead || (st is RemoteStatus.Failed && st.error.isTransient()) -> {
+                autoRetries = 0
+                reconnect()
+            }
+            _npStatus.value.let { it is NowPlayingStatus.Failed && it.error.isTransient() } -> reconnectNowPlaying()
+        }
+    }
+
+    /**
+     * The remote screen stopped (phone locked, other app). Android may cut the sockets of a locked
+     * phone without either side noticing, so the session is closed cleanly after [IDLE_CLOSE_MS]
+     * and reopened by [onForeground]; a quick app switch keeps it.
+     */
+    fun onBackground() {
+        foreground = false
+        idleCloseJob?.cancel()
+        idleCloseJob = viewModelScope.launch {
+            delay(IDLE_CLOSE_MS)
+            if (!foreground && deviceId != null) {
+                close(keepId = true)
+                suspended = true
+            }
+        }
+    }
+
+    private fun CoreError.isTransient() =
+        this == CoreError.CONNECTION_LOST || this == CoreError.TIMEOUT || this == CoreError.UNREACHABLE || this == CoreError.UNKNOWN
+
+    /** Connection dropped while visible: one quiet retry before showing the error with Reconnect. */
+    private fun autoReconnect(nowPlayingOnly: Boolean) {
+        if (!foreground || autoRetries >= MAX_AUTO_RETRIES) return
+        autoRetries++
+        viewModelScope.launch {
+            delay(AUTO_RETRY_DELAY_MS)
+            if (!foreground) return@launch
+            if (nowPlayingOnly) reconnectNowPlaying() else reconnect()
+        }
+    }
+
+    private fun reconnectNowPlaying() {
+        val id = deviceId ?: return
+        val entry = container.entry(id) ?: return
+        val apCreds = entry.saved?.airPlayCredentials ?: return
+        val job = sessionJob ?: return
+        npJob?.cancel()
+        source.value?.let { runCatching { it.close() } }
+        source.value = null
+        npJob = viewModelScope.launch(job) { connectNowPlaying(entry.host, entry.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
     }
 
     private fun connect() {
@@ -162,6 +234,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _status.value = RemoteStatus.Connecting
+        suspended = false
         sessionJob = viewModelScope.launch {
             val backend = backendFor(entry.host)
             val rc = try {
@@ -175,11 +248,12 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
             }
             remote.value = rc
             _status.value = RemoteStatus.Connected
+            autoRetries = 0
 
             // Now playing in parallel; its failure never affects the remote.
             val apCreds = entry.saved.airPlayCredentials
             if (apCreds != null) {
-                launch { connectNowPlaying(entry.host, entry.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
+                npJob = launch { connectNowPlaying(entry.host, entry.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
             } else {
                 _npStatus.value = NowPlayingStatus.Unpaired
             }
@@ -187,6 +261,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
             rc.connectionState.collect { cs ->
                 if (cs is ConnectionState.Disconnected && remote.value === rc) {
                     _status.value = RemoteStatus.Failed(CoreError.CONNECTION_LOST)
+                    autoReconnect(nowPlayingOnly = false)
                 }
             }
         }
@@ -209,6 +284,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         s.connectionState.collect { cs ->
             if (cs is ConnectionState.Disconnected && source.value === s) {
                 _npStatus.value = NowPlayingStatus.Failed(CoreError.CONNECTION_LOST)
+                // The remote itself still works: only retry now playing, and only if the remote is up.
+                if (remote.value?.connectionState?.value !is ConnectionState.Disconnected) autoReconnect(nowPlayingOnly = true)
             }
         }
     }
@@ -312,6 +389,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun close(keepId: Boolean = false) {
         sessionJob?.cancel()
         sessionJob = null
+        npJob = null
         textJob?.cancel()
         remote.value?.let { runCatching { it.close() } }
         source.value?.let { runCatching { it.close() } }
@@ -325,6 +403,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        idleCloseJob?.cancel()
         close()
     }
 
@@ -332,5 +411,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         const val CONNECT_TIMEOUT_MS = 20_000L
         const val TEXT_DEBOUNCE_MS = 150L
         const val ARTWORK_PX = 600
+        const val IDLE_CLOSE_MS = 15_000L
+        const val AUTO_RETRY_DELAY_MS = 1_000L
+        const val MAX_AUTO_RETRIES = 1
     }
 }

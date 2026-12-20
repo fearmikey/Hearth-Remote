@@ -1,6 +1,7 @@
 package com.fearmikey.hearthremote.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -126,20 +127,23 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.nav_settings)) }
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.home_scan_again)) },
-                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                            onClick = { menu = false; scanRound++; container.discovery.restart() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.setup_title)) },
-                            leadingIcon = { Icon(Icons.Default.Checklist, null) },
-                            onClick = { menu = false; showGuide = true },
-                        )
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_scan_again)) },
+                                leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                onClick = { menu = false; scanRound++; container.discovery.restart() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.setup_title)) },
+                                leadingIcon = { Icon(Icons.Default.Checklist, null) },
+                                onClick = { menu = false; showGuide = true },
+                            )
+                        }
                     }
+                    // Settings sits in the top-right corner (owner's preference), right of the overflow menu.
+                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.nav_settings)) }
                 },
             )
         },

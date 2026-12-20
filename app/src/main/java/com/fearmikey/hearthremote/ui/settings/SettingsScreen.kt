@@ -59,6 +59,7 @@ import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.appContainer
 import com.fearmikey.hearthremote.data.SavedDevice
 import com.fearmikey.hearthremote.data.SwipeMode
+import com.fearmikey.hearthremote.data.TouchSensitivity
 import com.fearmikey.hearthremote.data.ThemeMode
 import com.fearmikey.hearthremote.tv.Simulators
 import com.fearmikey.hearthremote.tv.modelName
@@ -164,6 +165,36 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                 )
+                if (settings.swipeMode == SwipeMode.TOUCH) {
+                    Text(
+                        stringResource(R.string.settings_touch_sensitivity),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    val levels = listOf(
+                        TouchSensitivity.LOW to R.string.settings_touch_low,
+                        TouchSensitivity.MEDIUM to R.string.settings_touch_medium,
+                        TouchSensitivity.HIGH to R.string.settings_touch_high,
+                        TouchSensitivity.MAX to R.string.settings_touch_max,
+                    )
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        levels.forEachIndexed { i, (level, label) ->
+                            SegmentedButton(
+                                selected = settings.touchSensitivity == level,
+                                onClick = { store.updateSettings { it.copy(touchSensitivity = level) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, levels.size),
+                                label = { Text(stringResource(label), maxLines = 1) },
+                            )
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.settings_touch_sensitivity_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                    )
+                }
             }
 
             SectionCard(stringResource(R.string.settings_devices), icon = Icons.Default.Tv) {

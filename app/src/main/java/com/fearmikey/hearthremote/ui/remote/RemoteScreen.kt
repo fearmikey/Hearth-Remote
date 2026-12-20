@@ -2,6 +2,7 @@ package com.fearmikey.hearthremote.ui.remote
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,7 +64,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.VolumeKeyBridge
 import com.fearmikey.hearthremote.appContainer
@@ -102,6 +108,12 @@ fun RemoteScreen(
     val entries by container.entries.collectAsState()
     val entry = entries.firstOrNull { it.id == deviceId } ?: remember(deviceId) { container.entry(deviceId) }
     LaunchedEffect(deviceId) { vm.open(deviceId) }
+    // Phone locked / app in background: the ViewModel closes the session after a grace period and
+    // reconnects when the screen is visible again.
+    LifecycleStartEffect(vm) {
+        vm.onForeground()
+        onStopOrDispose { vm.onBackground() }
+    }
 
     val status by vm.status.collectAsState()
     val power by vm.power.collectAsState()
@@ -182,21 +194,20 @@ fun RemoteScreen(
                             else if (power == PowerState.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (entry?.airPlayPort != null || entry?.manual == true) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (entry.nowPlayingPaired) R.string.remote_repair_now_playing else R.string.pair_np_action)) },
-                                leadingIcon = { Icon(Icons.Default.MusicNote, null) },
-                                onClick = { menu = false; onPairNowPlaying() },
-                            )
+                    if (entry?.airPlayPort != null || entry?.manual == true) {
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (entry.nowPlayingPaired) R.string.remote_repair_now_playing else R.string.pair_np_action)) },
+                                    leadingIcon = { Icon(Icons.Default.MusicNote, null) },
+                                    onClick = { menu = false; onPairNowPlaying() },
+                                )
+                            }
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.nav_settings)) },
-                            leadingIcon = { Icon(Icons.Default.Settings, null) },
-                            onClick = { menu = false; onSettings() },
-                        )
                     }
+                    // Settings sits in the top-right corner (owner's preference), right of the overflow menu.
+                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.nav_settings)) }
                 },
             )
         },
@@ -268,6 +279,7 @@ fun RemoteScreen(
             if (settings.padMode == PadMode.TOUCHPAD) {
                 Touchpad(
                     swipeMode = settings.swipeMode,
+                    sensitivity = settings.touchSensitivity,
                     onTouch = { phase, x, y -> vm.touch(phase, x, y) },
                     onArrow = { press(it) },
                     onSelect = { press(RemoteKey.SELECT) },
@@ -284,7 +296,7 @@ fun RemoteScreen(
                     onLongClick = { press(RemoteKey.HOME, PressType.HOLD) }, enabled = connected,
                 )
                 RemoteButton(
-                    if (np?.state == PlaybackState.PLAYING) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    playPauseIcon(if (npStatus == NowPlayingStatus.Connected) np?.state else null),
                     stringResource(R.string.remote_play_pause), { press(RemoteKey.PLAY_PAUSE) }, enabled = connected, emphasized = true,
                 )
                 RemoteButton(Icons.Default.Tune, stringResource(R.string.remote_control_center), { press(RemoteKey.CONTROL_CENTER) }, enabled = connected)
@@ -332,4 +344,26 @@ private fun StatusBanner(text: String, action: String, onAction: () -> Unit) {
             TextButton(onClick = onAction) { Text(action) }
         }
     }
+}
+
+/**
+ * Icon for the Play/Pause button. The real state comes from now playing; without it (not paired,
+ * or disconnected) the button shows a combined play/pause glyph instead of guessing.
+ */
+private fun playPauseIcon(state: PlaybackState?): ImageVector = when (state) {
+    PlaybackState.PLAYING, PlaybackState.LOADING -> Icons.Default.Pause
+    PlaybackState.PAUSED, PlaybackState.STOPPED -> Icons.Default.PlayArrow
+    else -> PlayPauseGlyph
+}
+
+private val PlayPauseGlyph: ImageVector by lazy {
+    ImageVector.Builder("PlayPause", 24.dp, 24.dp, 24f, 24f).apply {
+        path(fill = SolidColor(Color.Black)) {
+            // play triangle
+            moveTo(3f, 6f); lineTo(3f, 18f); lineTo(12f, 12f); close()
+            // pause bars
+            moveTo(14f, 6f); lineTo(16.5f, 6f); lineTo(16.5f, 18f); lineTo(14f, 18f); close()
+            moveTo(18.5f, 6f); lineTo(21f, 6f); lineTo(21f, 18f); lineTo(18.5f, 18f); close()
+        }
+    }.build()
 }
