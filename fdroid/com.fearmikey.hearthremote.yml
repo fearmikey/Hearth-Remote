@@ -17,7 +17,7 @@ Binaries: https://github.com/fearmikey/Hearth-Remote/releases/download/v%v/Heart
 Builds:
   - versionName: 0.1.0
     versionCode: 1
-    commit: TODO-full-sha-of-tag-v0.1.0
+    commit: 4403c81589577ee377e3ee84366a1a637dc2fb21
     subdir: app
     sudo:
       - apt-get update
@@ -28,7 +28,7 @@ Builds:
     rm:
       - gradle/gradle-daemon-jvm.properties
 
-AllowedAPKSigningKeys: TODO-sha256-of-release-signing-cert
+AllowedAPKSigningKeys: 18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b566564c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
