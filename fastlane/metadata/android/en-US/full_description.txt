@@ -1,13 +1,16 @@
 Hearth Remote turns your phone into a remote for the Apple TVs on your local network.
 
 <ul>
-<li>Finds Apple TVs automatically, or add one by address</li>
+<li>Finds Apple TVs automatically, or add one by IP address (for TVs on another network segment)</li>
 <li>Pairs with the PIN shown on the TV</li>
-<li>Touchpad and d-pad, Back, Home, Play/Pause, volume, sleep and wake</li>
-<li>App launcher and keyboard text entry</li>
-<li>Now playing with artwork and a scrubber</li>
+<li>Touchpad with adjustable speed, d-pad, Back, Home, Play/Pause, Control Center, volume, sleep and wake</li>
+<li>Your phone's volume keys control the TV while the remote is open</li>
+<li>App launcher with search, and keyboard text entry</li>
+<li>Optional now playing with artwork, progress and a scrubber (needs AirPlay turned on on the TV)</li>
+<li>Reconnects by itself when you unlock your phone</li>
+<li>Light, dark and pure black themes, Material You colors</li>
 </ul>
 
-Local network only: no account, no cloud, no tracking.
+Local network only: no account, no cloud, no tracking. Pairing keys stay on your phone and are excluded from backups.
 
 Not affiliated with Apple. Apple TV is a trademark of Apple Inc.

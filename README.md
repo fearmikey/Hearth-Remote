@@ -3,14 +3,17 @@
 A privacy-friendly Android remote for Apple TV. Finds the Apple TVs on your Wi-Fi, pairs with the
 PIN the TV shows, and controls them over your local network only.
 
-Work in progress. See [docs/DESIGN.md](docs/DESIGN.md).
+Requires an Apple TV with tvOS 15 or later on the same network. Design notes: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Install
+Download the APK from [Releases](https://github.com/fearmikey/Hearth-Remote/releases). F-Droid is planned.
 
 ## Features
 - Finds the Apple TVs on your Wi-Fi automatically, or add one by IP address (for TVs on another VLAN)
 - Pairs with the PIN shown on the TV; a second, optional pairing shows what's playing
-- Touchpad or d-pad, Back, Home, Play/Pause, Control Center, volume, sleep and wake
+- Touchpad (adjustable speed) or d-pad, Back, Home, Play/Pause, Control Center, volume, sleep and wake
 - App launcher with search, and keyboard text entry synced to the TV's text field
-- Now playing with artwork, progress and a scrubber
+- Now playing with artwork, progress and a scrubber (needs AirPlay turned on on the TV: Settings → AirPlay and HomeKit)
 - Phone volume keys control the TV while the remote is open (optional), haptic feedback, keep screen on
 - Light, dark and pure black themes, Material You colors on Android 12+
 - Local network only: no account, no cloud, no tracking; pairing keys stay on the phone and are excluded from backups

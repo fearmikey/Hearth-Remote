@@ -1,0 +1,9 @@
+First release.
+
+• Finds the Apple TVs on your Wi-Fi, or add one by IP address
+• PIN pairing; wakes a sleeping TV
+• Touchpad (adjustable speed), d-pad, Back, Home, Play/Pause, Control Center, volume, sleep/wake
+• Phone volume keys control the TV
+• App launcher and keyboard text entry
+• Optional now playing with artwork and a scrubber
+• Local network only: no account, no cloud, no tracking

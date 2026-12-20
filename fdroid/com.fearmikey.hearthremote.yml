@@ -1,0 +1,36 @@
+Categories:
+  - Connectivity
+  - System
+License: GPL-3.0-or-later
+AuthorName: Mike (fearmikey)
+AuthorWebSite: https://github.com/fearmikey
+SourceCode: https://github.com/fearmikey/Hearth-Remote
+IssueTracker: https://github.com/fearmikey/Hearth-Remote/issues
+Changelog: https://github.com/fearmikey/Hearth-Remote/blob/HEAD/CHANGELOG.md
+
+AutoName: Hearth Remote
+
+RepoType: git
+Repo: https://github.com/fearmikey/Hearth-Remote.git
+Binaries: https://github.com/fearmikey/Hearth-Remote/releases/download/v%v/HearthRemote-%v.apk
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: TODO-full-sha-of-tag-v0.1.0
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-25-jdk-headless
+      - update-alternatives --auto java
+    gradle:
+      - yes
+    rm:
+      - gradle/gradle-daemon-jvm.properties
+
+AllowedAPKSigningKeys: TODO-sha256-of-release-signing-cert
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1
