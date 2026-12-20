@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Labels shared by several screens. Screen-specific text lives in strings_app.xml. -->
+<resources>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_done">Done</string>
+    <string name="action_back">Back</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_more_options">More options</string>
+    <string name="nav_settings">Settings</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+    <!-- Friendly messages for failed calls to the TV -->
+    <string name="error_not_available">This build of Hearth Remote can\'t do this yet. The protocol support is still being built.</string>
+    <string name="error_wrong_pin">That PIN didn\'t match. Tap Try again: the TV shows a new PIN.</string>
+    <string name="error_busy">The Apple TV is busy (maybe another pairing is open). Wait a moment, then try again.</string>
+    <string name="error_too_many_pairings">The Apple TV has too many paired devices. Remove one under Settings → Remotes and Devices on the TV.</string>
+    <string name="error_unreachable">Can\'t reach the Apple TV. Check that it is on and on the same network as this phone.</string>
+    <string name="error_timeout">The Apple TV didn\'t answer in time.</string>
+    <string name="error_not_paired">The Apple TV no longer accepts this phone. Pair it again.</string>
+    <string name="error_connection_lost">The connection to the Apple TV was lost.</string>
+    <string name="error_unknown">Something went wrong talking to the Apple TV.</string>
+</resources>

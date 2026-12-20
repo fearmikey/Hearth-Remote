@@ -1,0 +1,91 @@
+package com.fearmikey.hearthremote.data
+
+/** App color mode: follow the system setting or force light / dark. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** What a swipe on the touchpad sends: live touch events (like the Siri Remote) or one arrow press. */
+enum class SwipeMode { TOUCH, ARROWS }
+
+/** Control surface on the remote screen. */
+enum class PadMode { TOUCHPAD, DPAD }
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Material You colors from the wallpaper (Android 12+) instead of the app's ember palette. */
+    val dynamicColor: Boolean = false,
+    /** True black background in dark mode (OLED). */
+    val pureBlack: Boolean = false,
+    /** Short vibration on remote button presses. */
+    val haptics: Boolean = true,
+    /** Phone volume keys change the TV's volume while the remote screen is open. */
+    val volumeKeys: Boolean = true,
+    /** Keep the phone screen on while the remote screen is open. */
+    val keepScreenOn: Boolean = true,
+    val swipeMode: SwipeMode = SwipeMode.TOUCH,
+    val padMode: PadMode = PadMode.TOUCHPAD,
+    /** The first-run setup guide was shown (it opens by itself only once). */
+    val setupGuideShown: Boolean = false,
+    /** "Finish setup" banner closed with Not now. */
+    val setupBannerDismissed: Boolean = false,
+    /** "Show what's playing" hint on the remote screen closed with Not now. */
+    val nowPlayingHintDismissed: Boolean = false,
+    /** Debug builds only: list the in-app Demo Apple TV. */
+    val showDemoDevice: Boolean = true,
+)
+
+/**
+ * Maps [AppSettings] to and from flat SharedPreferences values. Unknown or malformed values fall
+ * back to the defaults, so a downgrade or a hand-edited file never crashes the app.
+ */
+object SettingsCodec {
+    private const val P = "setting."
+    const val THEME = P + "theme_mode"
+    const val DYNAMIC = P + "dynamic_color"
+    const val PURE_BLACK = P + "pure_black"
+    const val HAPTICS = P + "haptics"
+    const val VOLUME_KEYS = P + "volume_keys"
+    const val KEEP_ON = P + "keep_screen_on"
+    const val SWIPE = P + "swipe_mode"
+    const val PAD = P + "pad_mode"
+    const val SETUP_SHOWN = P + "setup_guide_shown"
+    const val SETUP_BANNER = P + "setup_banner_dismissed"
+    const val NP_HINT = P + "now_playing_hint_dismissed"
+    const val DEMO = P + "show_demo_device"
+
+    fun decode(values: Map<String, *>): AppSettings {
+        val d = AppSettings()
+        fun bool(key: String, def: Boolean) = values[key] as? Boolean ?: def
+        return AppSettings(
+            themeMode = enumOr(values[THEME], d.themeMode),
+            dynamicColor = bool(DYNAMIC, d.dynamicColor),
+            pureBlack = bool(PURE_BLACK, d.pureBlack),
+            haptics = bool(HAPTICS, d.haptics),
+            volumeKeys = bool(VOLUME_KEYS, d.volumeKeys),
+            keepScreenOn = bool(KEEP_ON, d.keepScreenOn),
+            swipeMode = enumOr(values[SWIPE], d.swipeMode),
+            padMode = enumOr(values[PAD], d.padMode),
+            setupGuideShown = bool(SETUP_SHOWN, d.setupGuideShown),
+            setupBannerDismissed = bool(SETUP_BANNER, d.setupBannerDismissed),
+            nowPlayingHintDismissed = bool(NP_HINT, d.nowPlayingHintDismissed),
+            showDemoDevice = bool(DEMO, d.showDemoDevice),
+        )
+    }
+
+    fun encode(s: AppSettings): Map<String, Any> = mapOf(
+        THEME to s.themeMode.name,
+        DYNAMIC to s.dynamicColor,
+        PURE_BLACK to s.pureBlack,
+        HAPTICS to s.haptics,
+        VOLUME_KEYS to s.volumeKeys,
+        KEEP_ON to s.keepScreenOn,
+        SWIPE to s.swipeMode.name,
+        PAD to s.padMode.name,
+        SETUP_SHOWN to s.setupGuideShown,
+        SETUP_BANNER to s.setupBannerDismissed,
+        NP_HINT to s.nowPlayingHintDismissed,
+        DEMO to s.showDemoDevice,
+    )
+
+    inline fun <reified E : Enum<E>> enumOr(raw: Any?, default: E): E =
+        (raw as? String)?.let { name -> enumValues<E>().firstOrNull { it.name == name } } ?: default
+}

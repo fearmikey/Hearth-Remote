@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Provisional original icon: a rounded remote whose touch area holds a small flame (hearth glow). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Remote body with the touch area and buttons cut out (even-odd), so the background shows through. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M46,27h16a9,9 0,0 1,9 9v37a9,9 0,0 1,-9 9h-16a9,9 0,0 1,-9 -9v-37a9,9 0,0 1,9 -9z
+            M41.5,44a12.5,12.5 0,1 0,25 0a12.5,12.5 0,1 0,-25 0z
+            M44.5,65a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z
+            M56.5,65a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z
+            M50,73.5h8a1.5,1.5 0,0 1,0 3h-8a1.5,1.5 0,0 1,0 -3z" />
+    <!-- Flame in the touch area -->
+    <path
+        android:fillColor="#FFFFD59A"
+        android:pathData="M54,35c2.6,3.4 6.5,6.2 6.5,11a6.5,6.5 0,0 1,-13 0c0,-2.8 1.5,-4.6 2.8,-6.4c0.1,1.8 0.8,2.9 1.9,3.7c0,-3.4 0.6,-5.6 1.8,-8.3z" />
+</vector>

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Screens: home, setup guide, add by address, pairing, remote, apps, keyboard, settings. -->
+<resources>
+    <!-- Home -->
+    <string name="home_your_tvs">Your Apple TVs</string>
+    <string name="home_on_network">On this network</string>
+    <string name="home_scanning">Looking for Apple TVs on this network…</string>
+    <string name="home_scan_again">Scan again</string>
+    <string name="home_add_by_address">Add by address</string>
+    <string name="home_online">Online</string>
+    <string name="home_offline">Offline</string>
+    <string name="home_not_seen">Not seen</string>
+    <string name="home_paired">Paired</string>
+    <string name="home_not_paired">Not paired</string>
+    <string name="home_empty_title">No Apple TVs found yet</string>
+    <string name="home_empty_body">Make sure the Apple TV is on and connected to the same Wi-Fi as this phone. If your TV is on another network segment (VLAN) that doesn\'t pass mDNS, use Add by address.</string>
+
+    <!-- Setup guide -->
+    <string name="setup_title">Setup guide</string>
+    <string name="setup_intro">Hearth Remote talks to your Apple TV directly over your local network. No account, no cloud.</string>
+    <string name="setup_step_network_title">Local network access</string>
+    <string name="setup_step_network_body">Android asks before an app may talk to devices on your network. Without it the app can\'t find or control the TV.</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_step_wifi_title">Same network as the TV</string>
+    <string name="setup_step_wifi_body">Discovery only sees TVs on the same Wi-Fi. On a separate VLAN, add the TV by its IP address instead.</string>
+    <string name="setup_step_tv_title">Pair with the PIN</string>
+    <string name="setup_step_tv_body">Tap your TV in the list: it shows a 4-digit PIN to type into this phone. Paired phones appear on the TV under Settings → Remotes and Devices.</string>
+    <string name="setup_banner_title">Finish setup</string>
+    <string name="setup_banner_body">Local network access is off, so the app can\'t reach your Apple TV.</string>
+    <string name="setup_banner_action">Open guide</string>
+
+    <!-- Add by address -->
+    <string name="add_help">For TVs that discovery can\'t see, e.g. on another VLAN. Ports can stay empty.</string>
+    <string name="add_host">IP address or host name</string>
+    <string name="add_host_placeholder" translatable="false">192.168.1.40</string>
+    <string name="add_name">Name (optional)</string>
+    <string name="add_companion_port">Remote port</string>
+    <string name="add_airplay_port">AirPlay port</string>
+    <string name="add_ports_help">Empty fields use the usual ports (49153 for the remote, 7000 for AirPlay).</string>
+    <string name="add_and_pair">Add and pair</string>
+
+    <!-- Pairing -->
+    <!-- %1$s: TV name -->
+    <string name="pair_title">Pair %1$s</string>
+    <!-- %1$d: step, %2$d: total -->
+    <string name="pair_step_of">Step %1$d of %2$d</string>
+    <string name="pair_step_remote">Remote control</string>
+    <string name="pair_step_now_playing">Show what\'s playing</string>
+    <string name="pair_step_done">All set</string>
+    <string name="pair_asking">Asking the TV for a PIN…</string>
+    <string name="pair_submitting">Pairing…</string>
+    <!-- %1$s: TV name -->
+    <string name="pair_enter_pin">Enter the 4-digit PIN shown on %1$s.</string>
+    <string name="pair_pin_help">No PIN on the TV? Wake it up and check that it isn\'t showing another dialog, then go back and try again.</string>
+    <string name="pair_action">Pair</string>
+    <string name="pair_failed">Pairing didn\'t work</string>
+    <string name="pair_np_body">Pair once more to see the title, artwork and progress of what\'s playing, and to scrub through it. The TV shows a second PIN.</string>
+    <string name="pair_np_optional">Optional: the remote works without it, and you can do this later from the remote\'s menu.</string>
+    <string name="pair_np_action">Pair \"Show what\'s playing\"</string>
+    <!-- %1$s: TV name -->
+    <string name="pair_done">%1$s is paired.</string>
+    <!-- %1$s: TV name -->
+    <string name="pair_np_done">Now playing is set up for %1$s.</string>
+    <string name="pair_open_remote">Open remote</string>
+
+    <!-- Remote -->
+    <string name="remote_status_connecting">Connecting…</string>
+    <string name="remote_status_connected">Connected</string>
+    <string name="remote_status_asleep">Connected, TV asleep</string>
+    <string name="remote_status_disconnected">Disconnected</string>
+    <string name="remote_reconnect">Reconnect</string>
+    <string name="remote_not_paired">This TV isn\'t paired yet.</string>
+    <string name="remote_pair">Pair</string>
+    <string name="remote_turn_on">Wake the TV</string>
+    <string name="remote_turn_off">Put the TV to sleep</string>
+    <string name="remote_repair_now_playing">Pair \"Show what\'s playing\" again</string>
+    <string name="remote_mode_touchpad">Touchpad</string>
+    <string name="remote_mode_dpad">D-pad</string>
+    <string name="remote_touchpad_hint">Swipe to move, tap to select</string>
+    <string name="remote_touchpad_hint_arrows">Swipe for one step, tap to select</string>
+    <string name="remote_up">Up</string>
+    <string name="remote_down">Down</string>
+    <string name="remote_left">Left</string>
+    <string name="remote_right">Right</string>
+    <string name="remote_select">OK</string>
+    <string name="remote_back">Back</string>
+    <string name="remote_home">Home</string>
+    <string name="remote_play_pause">Play/Pause</string>
+    <string name="remote_control_center">Control</string>
+    <string name="remote_volume_down">Volume −</string>
+    <string name="remote_volume_up">Volume +</string>
+    <string name="remote_apps">Apps</string>
+    <string name="remote_keyboard">Keyboard</string>
+
+    <!-- Now playing -->
+    <string name="np_nothing">Nothing playing</string>
+    <string name="np_artwork">Artwork</string>
+    <string name="np_previous">Previous</string>
+    <string name="np_next">Next</string>
+    <string name="np_play">Play</string>
+    <string name="np_pause">Pause</string>
+    <!-- %1$s: error message -->
+    <string name="np_unavailable">Now playing unavailable: %1$s</string>
+    <string name="np_hint_title">See what\'s playing</string>
+    <string name="np_hint_body">Pair once more to show the title, artwork and a scrubber here.</string>
+    <string name="np_hint_action">Set up</string>
+
+    <!-- Apps and keyboard -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_search">Search apps</string>
+    <string name="apps_none">No matching apps</string>
+    <string name="keyboard_title">Keyboard</string>
+    <string name="keyboard_focused">Typing goes to the text field on the TV</string>
+    <string name="keyboard_not_focused">No text field is selected on the TV</string>
+    <string name="keyboard_placeholder">Type here</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_desc">Use colors from your wallpaper</string>
+    <string name="settings_pure_black">Pure black</string>
+    <string name="settings_pure_black_desc">True black background in dark mode</string>
+    <string name="settings_remote">Remote</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_haptics_desc">Short vibration when you press a button</string>
+    <string name="settings_volume_keys">Volume keys control the TV</string>
+    <string name="settings_volume_keys_desc">While the remote is open, the phone\'s volume keys change the TV\'s volume</string>
+    <string name="settings_keep_screen_on">Keep screen on</string>
+    <string name="settings_keep_screen_on_desc">While the remote is open</string>
+    <string name="settings_swipe_mode">Touchpad swipes</string>
+    <string name="settings_swipe_touch">Touch</string>
+    <string name="settings_swipe_arrows">Arrows</string>
+    <string name="settings_swipe_touch_desc">Swipes move like the touch surface of a TV remote: fast swipes scroll further.</string>
+    <string name="settings_swipe_arrows_desc">Each swipe moves one step in its direction.</string>
+    <string name="settings_devices">Devices</string>
+    <string name="settings_no_devices">No saved Apple TVs yet.</string>
+    <!-- %1$s: model, %2$s: address -->
+    <string name="settings_device_summary">%1$s · %2$s</string>
+    <string name="settings_device_unknown_model">Apple TV</string>
+    <string name="settings_device_not_paired">Not paired</string>
+    <string name="settings_device_paired">Remote paired</string>
+    <string name="settings_device_paired_np">Remote and now playing paired</string>
+    <string name="settings_rename">Rename</string>
+    <string name="settings_rename_title">Rename on this phone</string>
+    <string name="settings_forget">Forget</string>
+    <!-- %1$s: TV name -->
+    <string name="settings_forget_title">Forget %1$s?</string>
+    <string name="settings_forget_text">This deletes the pairing from this phone. To pair again, the TV shows a new PIN. You can also remove this phone on the TV under Settings → Remotes and Devices.</string>
+    <string name="settings_debug">Debug</string>
+    <string name="settings_demo_device" translatable="false">Show Demo Apple TV</string>
+    <string name="settings_demo_device_desc" translatable="false">In-app fake TV for testing (PIN 1111). Debug builds only.</string>
+    <string name="settings_about">About</string>
+    <!-- %1$s: version name -->
+    <string name="settings_about_version">Hearth Remote %1$s</string>
+    <string name="settings_about_text">A remote for the Apple TVs on your local network. No account, no cloud, no tracking.</string>
+    <string name="settings_about_license">Free software under the GNU GPL v3.0 or later.</string>
+    <string name="settings_about_not_affiliated">Not affiliated with or endorsed by Apple. Apple TV is a trademark of Apple Inc.</string>
+    <string name="settings_about_source">Source code on GitHub</string>
+</resources>
