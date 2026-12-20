@@ -96,7 +96,7 @@ fun PairingScreen(
             Spacer(Modifier.height(24.dp))
             when (state.step) {
                 PairStep.COMPANION, PairStep.AIRPLAY -> PinStep(state, onSubmit = vm::submitPin, onRetry = vm::retry)
-                PairStep.AIRPLAY_INTRO -> AirPlayIntro(state, onPair = vm::startAirPlay, onSkip = {
+                PairStep.AIRPLAY_INTRO -> AirPlayIntro(state, nowPlayingOnly, onPair = vm::startAirPlay, onSkip = {
                     vm.skipAirPlay()
                     if (nowPlayingOnly) onDone()
                 })
@@ -129,7 +129,7 @@ private fun StepHeader(state: PairUiState, nowPlayingOnly: Boolean) {
         Text(stringResource(label), style = MaterialTheme.typography.headlineSmall)
         if (total > 1) {
             Spacer(Modifier.height(10.dp))
-            val done = if (state.step == PairStep.DONE) 1f else (index - 1f) / total
+            val done = if (state.step == PairStep.DONE) 1f else index.toFloat() / total
             LinearProgressIndicator(progress = { done }, modifier = Modifier.fillMaxWidth())
         }
     }
@@ -243,7 +243,7 @@ private fun ErrorBox(error: CoreError, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun AirPlayIntro(state: PairUiState, onPair: () -> Unit, onSkip: () -> Unit) {
+private fun AirPlayIntro(state: PairUiState, nowPlayingOnly: Boolean, onPair: () -> Unit, onSkip: () -> Unit) {
     IconBadge(Icons.Default.MusicNote, size = 72.dp)
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.pair_np_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
@@ -261,7 +261,9 @@ private fun AirPlayIntro(state: PairUiState, onPair: () -> Unit, onSkip: () -> U
     Spacer(Modifier.height(24.dp))
     Button(onClick = onPair, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pair_np_action)) }
     Spacer(Modifier.height(8.dp))
-    OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_skip)) }
+    OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(if (nowPlayingOnly) R.string.action_not_now else R.string.action_skip))
+    }
 }
 
 @Composable

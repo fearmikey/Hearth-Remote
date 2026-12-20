@@ -45,7 +45,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -90,7 +93,10 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
     val scanning by container.discovery.running.collectAsState()
     val access = rememberLocalNetworkAccess(onGranted = { container.discovery.restart() })
 
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { container.discovery.start() }
+    // Android 17+: discovering without local network access opens the system's device picker
+    // instead, so discovery waits for the permission (asked in the setup guide).
+    val canDiscover by rememberUpdatedState(access.granted)
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (canDiscover) container.discovery.start() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { container.discovery.stop() }
 
     var showGuide by rememberSaveable { mutableStateOf(false) }
@@ -98,6 +104,17 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var refreshing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // The progress bar shows only for the first seconds of a scan (it never ends otherwise and
+    // keeps the screen redrawing); discovery itself keeps listening while the screen is open.
+    var scanRound by remember { mutableIntStateOf(0) }
+    var scanHint by remember { mutableStateOf(true) }
+    LaunchedEffect(scanning, scanRound) {
+        scanHint = scanning
+        if (scanning) {
+            delay(SCAN_HINT_MS)
+            scanHint = false
+        }
+    }
 
     // First run: the guide opens by itself once.
     LaunchedEffect(settings.setupGuideShown) {
@@ -115,7 +132,7 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.home_scan_again)) },
                             leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                            onClick = { menu = false; container.discovery.restart() },
+                            onClick = { menu = false; scanRound++; container.discovery.restart() },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.setup_title)) },
@@ -138,6 +155,7 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
             isRefreshing = refreshing,
             onRefresh = {
                 refreshing = true
+                scanRound++
                 container.discovery.restart()
                 scope.launch { delay(1200); refreshing = false }
             },
@@ -170,7 +188,7 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
                     item(key = "h-found") { SectionHeader(stringResource(R.string.home_on_network)) }
                     items(found, key = { "f-" + it.id }) { e -> DeviceCard(e, onClick = { onOpen(e) }) }
                 }
-                if (scanning && found.isEmpty()) {
+                if (scanHint && found.isEmpty()) {
                     item(key = "scanning") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
                             Text(
@@ -217,6 +235,8 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
     }
 }
 
+private const val SCAN_HINT_MS = 12_000L
+
 @Composable
 private fun SectionHeader(text: String) {
     Text(
@@ -246,7 +266,7 @@ private fun DeviceCard(e: TvEntry, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(e.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    modelName(e.model) ?: e.model ?: e.host,
+                    modelName(e.model) ?: e.model ?: if (e.manual && e.name == e.host) stringResource(R.string.home_added_by_address) else e.host,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

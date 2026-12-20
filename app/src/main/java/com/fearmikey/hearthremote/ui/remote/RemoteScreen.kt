@@ -23,10 +23,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ToggleOn
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,6 +68,7 @@ import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.VolumeKeyBridge
 import com.fearmikey.hearthremote.appContainer
 import com.fearmikey.hearthremote.core.api.MediaCommand
+import com.fearmikey.hearthremote.core.api.PlaybackState
 import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteKey
@@ -161,7 +163,7 @@ fun RemoteScreen(
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             color = when (status) {
-                                RemoteStatus.Connected -> StatusColors.ok
+                                RemoteStatus.Connected -> if (power == PowerState.OFF) StatusColors.idle else StatusColors.ok
                                 RemoteStatus.Connecting -> StatusColors.info
                                 else -> StatusColors.warn
                             },
@@ -281,8 +283,11 @@ fun RemoteScreen(
                     Icons.Default.Home, stringResource(R.string.remote_home), { press(RemoteKey.HOME) },
                     onLongClick = { press(RemoteKey.HOME, PressType.HOLD) }, enabled = connected,
                 )
-                RemoteButton(Icons.Default.PauseCircle, stringResource(R.string.remote_play_pause), { press(RemoteKey.PLAY_PAUSE) }, enabled = connected, emphasized = true)
-                RemoteButton(Icons.Default.ToggleOn, stringResource(R.string.remote_control_center), { press(RemoteKey.CONTROL_CENTER) }, enabled = connected)
+                RemoteButton(
+                    if (np?.state == PlaybackState.PLAYING) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(R.string.remote_play_pause), { press(RemoteKey.PLAY_PAUSE) }, enabled = connected, emphasized = true,
+                )
+                RemoteButton(Icons.Default.Tune, stringResource(R.string.remote_control_center), { press(RemoteKey.CONTROL_CENTER) }, enabled = connected)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 RemoteButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_volume_down), { press(RemoteKey.VOLUME_DOWN) }, enabled = connected)

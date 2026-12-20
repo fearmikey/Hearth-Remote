@@ -4,6 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,8 +32,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -45,9 +46,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -227,7 +228,7 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
         val d = devices.firstOrNull { it.id == id }
         if (d == null) renaming = null else TextInputDialog(
             title = stringResource(R.string.settings_rename_title),
-            label = stringResource(R.string.add_name),
+            label = stringResource(R.string.settings_rename_label),
             initial = d.displayName,
             onConfirm = { name -> store.update(id) { it.copy(customName = name.takeIf { n -> n != it.name }) } },
             onDismiss = { renaming = null },
@@ -250,51 +251,54 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
 @Composable
 private fun DeviceRow(d: SavedDevice, onRename: () -> Unit, onPairNowPlaying: () -> Unit, onForget: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    ListItem(
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable { menu = true },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { IconBadge(Icons.Default.Tv, size = 36.dp) },
-        headlineContent = { Text(d.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Column {
-                Text(
-                    stringResource(R.string.settings_device_summary, modelName(d.model) ?: d.model ?: stringResource(R.string.settings_device_unknown_model), d.host),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    stringResource(
-                        when {
-                            !d.paired -> R.string.settings_device_not_paired
-                            d.nowPlayingPaired -> R.string.settings_device_paired_np
-                            else -> R.string.settings_device_paired
-                        }
-                    ),
-                )
-            }
-        },
-        trailingContent = {
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_rename)) },
-                        leadingIcon = { Icon(Icons.Default.Edit, null) },
-                        onClick = { menu = false; onRename() },
-                    )
-                    if (d.paired) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (d.nowPlayingPaired) R.string.remote_repair_now_playing else R.string.pair_np_action)) },
-                            leadingIcon = { Icon(Icons.Default.MusicNote, null) },
-                            onClick = { menu = false; onPairNowPlaying() },
-                        )
+    // A compact row instead of ListItem: its insets left too little width for the summary at 360 dp.
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { menu = true }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(Icons.Default.Tv, size = 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(d.displayName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(R.string.settings_device_summary, modelName(d.model) ?: d.model ?: stringResource(R.string.settings_device_unknown_model), d.host),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                stringResource(
+                    when {
+                        !d.paired -> R.string.settings_device_not_paired
+                        d.nowPlayingPaired -> R.string.settings_device_paired_np
+                        else -> R.string.settings_device_paired
                     }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (d.paired) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+            )
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.settings_rename)) },
+                    leadingIcon = { Icon(Icons.Default.Edit, null) },
+                    onClick = { menu = false; onRename() },
+                )
+                if (d.paired) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_forget), color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                        onClick = { menu = false; onForget() },
+                        text = { Text(stringResource(if (d.nowPlayingPaired) R.string.remote_repair_now_playing else R.string.pair_np_action)) },
+                        leadingIcon = { Icon(Icons.Default.MusicNote, null) },
+                        onClick = { menu = false; onPairNowPlaying() },
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.settings_forget), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = { menu = false; onForget() },
+                )
             }
-        },
-    )
+        }
+    }
 }

@@ -10,6 +10,7 @@
     <string name="home_online">Online</string>
     <string name="home_offline">Offline</string>
     <string name="home_not_seen">Not seen</string>
+    <string name="home_added_by_address">Added by address</string>
     <string name="home_paired">Paired</string>
     <string name="home_not_paired">Not paired</string>
     <string name="home_empty_title">No Apple TVs found yet</string>
@@ -86,7 +87,7 @@
     <string name="remote_back">Back</string>
     <string name="remote_home">Home</string>
     <string name="remote_play_pause">Play/Pause</string>
-    <string name="remote_control_center">Control</string>
+    <string name="remote_control_center">Controls</string>
     <string name="remote_volume_down">Volume −</string>
     <string name="remote_volume_up">Volume +</string>
     <string name="remote_apps">Apps</string>
@@ -135,7 +136,7 @@
     <string name="settings_swipe_mode">Touchpad swipes</string>
     <string name="settings_swipe_touch">Touch</string>
     <string name="settings_swipe_arrows">Arrows</string>
-    <string name="settings_swipe_touch_desc">Swipes move like the touch surface of a TV remote: fast swipes scroll further.</string>
+    <string name="settings_swipe_touch_desc">Swipes are sent as touch movements, like the touch surface of a TV remote.</string>
     <string name="settings_swipe_arrows_desc">Each swipe moves one step in its direction.</string>
     <string name="settings_devices">Devices</string>
     <string name="settings_no_devices">No saved Apple TVs yet.</string>
@@ -147,6 +148,7 @@
     <string name="settings_device_paired_np">Remote and now playing paired</string>
     <string name="settings_rename">Rename</string>
     <string name="settings_rename_title">Rename on this phone</string>
+    <string name="settings_rename_label">Name</string>
     <string name="settings_forget">Forget</string>
     <!-- %1$s: TV name -->
     <string name="settings_forget_title">Forget %1$s?</string>

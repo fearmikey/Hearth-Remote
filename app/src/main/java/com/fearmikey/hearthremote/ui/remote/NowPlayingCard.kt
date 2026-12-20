@@ -128,6 +128,7 @@ fun NowPlayingCard(
                 }
             }
             if (fraction != null && duration != null) {
+                Spacer(Modifier.height(4.dp))
                 Slider(
                     value = dragging ?: fraction,
                     onValueChange = { dragging = it },
@@ -135,7 +136,7 @@ fun NowPlayingCard(
                         dragging?.let { onSeek(it.toDouble() * duration) }
                         dragging = null
                     },
-                    modifier = Modifier.fillMaxWidth().height(32.dp).padding(end = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
                 )
                 Row(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     val shown = dragging?.let { it * duration } ?: position

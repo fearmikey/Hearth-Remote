@@ -38,7 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -186,21 +188,23 @@ fun TextInputDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var text by rememberSaveable { androidx.compose.runtime.mutableStateOf(initial) }
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        androidx.compose.runtime.mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it.take(60) },
+                onValueChange = { if (it.text.length <= 60) text = it },
                 label = { Text(label) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onConfirm(text.trim()); onDismiss() }) {
+            TextButton(enabled = text.text.isNotBlank(), onClick = { onConfirm(text.text.trim()); onDismiss() }) {
                 Text(stringResource(R.string.action_save))
             }
         },
