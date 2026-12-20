@@ -23,6 +23,11 @@ android {
             // scripts/build-release.sh signs it; F-Droid compares against the unsigned build.
             isMinifyEnabled = true
             isShrinkResources = true
+            // Reproducible builds: don't embed META-INF/version-control-info.textproto (the git
+            // commit hash), so the APK depends only on the source, not on the checkout.
+            vcsInfo {
+                include = false
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
