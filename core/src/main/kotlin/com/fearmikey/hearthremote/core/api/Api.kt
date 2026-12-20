@@ -134,5 +134,5 @@ object HearthCore {
 
     /** Turns resolved mDNS records into devices (merges companion + airplay of one box). Owned by discovery/. */
     fun mergeRecords(records: List<ServiceRecord>): List<AppleTv> =
-        throw NotImplementedError("discovery merge")
+        com.fearmikey.hearthremote.core.discovery.RecordMerger.merge(records)
 }
