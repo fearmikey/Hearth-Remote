@@ -7,3 +7,4 @@ All notable changes to Hearth Remote are documented here.
 ### Added
 - Apple SRP / HAP pairing core (TLV8, pair-setup, pair-verify).
 - Protobuf, binary plist, HAP transport encryption and RTSP codecs for the AirPlay now-playing tunnel, tested against pyatv vectors.
+- AirPlay PIN pairing and now playing (title, artist, album, app, playback state, position, artwork, seek) over the AirPlay 2 media-remote tunnel.

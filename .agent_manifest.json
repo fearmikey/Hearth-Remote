@@ -45,17 +45,22 @@
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Bplist.kt",
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Http.kt",
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/HapChannel.kt",
-        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/DataStream.kt"
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/DataStream.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/AirPlayConnection.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/AirPlayPairing.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Rtsp.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/airplay/Ap2Session.kt"
       ],
-      "description": "AirPlay 2 transport for now playing (modeled on pyatv protocols/airplay + support/http,rtsp + auth/hap_session): binary plist codec byte-identical to plistlib (Bplist), HTTP/RTSP formatting and incremental parsing (HttpCodec, ByteBuf), HAP transport encryption (HapFraming: LE16 length AAD + ChaCha20-Poly1305, 1024-byte blocks, HAP8 nonces) over a blocking socket (HapSocket), data-stream framing (DataStream: 32-byte header, sync/comm + rply, bplist {params:{data}} with varint-prefixed protobufs)."
+      "description": "AirPlay 2 transport for now playing (modeled on pyatv protocols/airplay + support/http,rtsp + auth/hap_session): binary plist codec byte-identical to plistlib (Bplist), HTTP/RTSP formatting and incremental parsing (HttpCodec, ByteBuf), HAP transport encryption (HapFraming: LE16 length AAD + ChaCha20-Poly1305, 1024-byte blocks, HAP8 nonces) over a blocking socket (HapSocket), data-stream framing (DataStream: 32-byte header, sync/comm + rply, bplist {params:{data}} with varint-prefixed protobufs). AirPlayPairing implements PairingSession (POST /pair-pin-start, /pair-setup M1-M6 with X-Apple-HKP 3, OPACK name in M5). AirPlayHttpConnection does /pair-verify and switches to Control-Salt keys; RtspSession sends SETUP/RECORD/POST /feedback; Ap2Session sets up the event channel (Events-Salt, read/write swapped, answers requests with 200) and the type-130 MRP data channel (DataStream-Salt+seed), 2 s feedback keep-alive. NowPlayingLog.sink is an optional debug log hook."
     },
     "core_mrp": {
       "files": [
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/Protobuf.kt",
         "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/MrpMessages.kt",
-        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/PlayerState.kt"
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/PlayerState.kt",
+        "core/src/main/kotlin/com/fearmikey/hearthremote/core/mrp/MrpNowPlayingSource.kt"
       ],
-      "description": "Hand-written protobuf wire codec (ProtoWriter/ProtoMessage: varint, fixed32/64, length-delimited, nested, merge, unknown-field and group skipping; no protoc/runtime, DESIGN decision 3) and the MRP messages needed for now playing (field numbers from pyatv's .proto files): DEVICE_INFO, SET_CONNECTION_STATE, CLIENT_UPDATES_CONFIG, PLAYBACK_QUEUE_REQUEST, SEND_COMMAND seek; decoders for SET_STATE, UPDATE_CONTENT_ITEM, SET_NOW_PLAYING_CLIENT/PLAYER, UPDATE/REMOVE_CLIENT, REMOVE_PLAYER. PlayerStateManager ports pyatv player_state.py (active client -> active/default player) and maps to api.NowPlaying (Cocoa timestamps -> Unix ms, rate, artworkId like pyatv artwork_id)."
+      "description": "Hand-written protobuf wire codec (ProtoWriter/ProtoMessage: varint, fixed32/64, length-delimited, nested, merge, unknown-field and group skipping; no protoc/runtime, DESIGN decision 3) and the MRP messages needed for now playing (field numbers from pyatv's .proto files): DEVICE_INFO, SET_CONNECTION_STATE, CLIENT_UPDATES_CONFIG, PLAYBACK_QUEUE_REQUEST, SEND_COMMAND seek; decoders for SET_STATE, UPDATE_CONTENT_ITEM, SET_NOW_PLAYING_CLIENT/PLAYER, UPDATE/REMOVE_CLIENT, REMOVE_PLAYER. PlayerStateManager ports pyatv player_state.py (active client -> active/default player) and maps to api.NowPlaying (Cocoa timestamps -> Unix ms, rate, artworkId like pyatv artwork_id). MrpNowPlayingSource (HearthCore.connectNowPlaying) runs the MRP handshake over the tunnel, matches replies by identifier, fetches artwork via PLAYBACK_QUEUE_REQUEST (cached), seeks, and reports Disconnected(error) on data-channel loss or feedback failure; close() is idempotent."
     }
   },
   "tests": {
