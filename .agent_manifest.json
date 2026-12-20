@@ -65,7 +65,9 @@
   },
   "tests": {
     "unit_core_crypto": "core/src/test/kotlin/com/fearmikey/hearthremote/core/CryptoVectorsTest.kt: SRP/HKDF/ChaCha golden values from pyatv's stack, session cipher, Ed25519, TLV8, credentials",
-    "unit_nowplaying": "core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/{ProtobufCodecTest,BplistTest,AirPlayTransportTest,MrpMessagesTest}.kt with golden vectors in core/src/test/resources/golden/nowplaying_vectors.txt printed by tools/fakeatv/golden_vectors.py from pyatv's protobuf classes, plistlib, HAPSession, DataStreamChannel, opack and http formatting; plus player-state merging."
+    "unit_nowplaying": "core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/{ProtobufCodecTest,BplistTest,AirPlayTransportTest,MrpMessagesTest}.kt with golden vectors in core/src/test/resources/golden/nowplaying_vectors.txt printed by tools/fakeatv/golden_vectors.py from pyatv's protobuf classes, plistlib, HAPSession, DataStreamChannel, opack and http formatting; plus player-state merging. Opt-in e2e: core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/NowPlayingE2ETest.kt runs when HEARTH_FAKE_AIRPLAY=host:port points at tools/fakeatv/fake_airplay_mrp.py (control port = port+1): PIN pairing, tunnel, now playing, artwork, seek, live state change, Disconnected on fake exit. The fake (Python, pyatv venv; README in tools/fakeatv/) does HAP pair-setup/verify via pyatv server_auth, encrypted RTSP, event + MRP data channels and scripted now-playing state changed over a JSON-lines control port, logging every message."
   },
-  "known_gaps_and_stubs": []
+  "known_gaps_and_stubs": [
+    "AirPlay now playing (core/airplay, core/mrp) is verified only against tools/fakeatv/fake_airplay_mrp.py, not a real Apple TV; remote artwork URLs (artworkURL/artworkIdentifier templates) are not fetched (LAN only), only MRP artworkData."
+  ]
 }
