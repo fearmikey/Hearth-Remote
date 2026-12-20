@@ -118,11 +118,11 @@ interface NowPlayingSource : Closeable {
 object HearthCore {
     /** Companion pairing: owned by companion/. */
     fun companionPairing(host: String, port: Int, clientName: String): PairingSession =
-        throw NotImplementedError("companion pairing")
+        com.fearmikey.hearthremote.core.companion.CompanionPairingSession(host, port, clientName)
 
     /** Companion remote session: owned by companion/. Suspends until pair-verify completes. */
     suspend fun connectRemote(host: String, port: Int, credentials: HapCredentials, clientName: String): RemoteControl =
-        throw NotImplementedError("companion remote")
+        com.fearmikey.hearthremote.core.companion.CompanionRemoteControl.connect(host, port, credentials, clientName)
 
     /** AirPlay pairing: owned by airplay/. */
     fun airPlayPairing(host: String, port: Int, clientName: String): PairingSession =
@@ -134,5 +134,5 @@ object HearthCore {
 
     /** Turns resolved mDNS records into devices (merges companion + airplay of one box). Owned by discovery/. */
     fun mergeRecords(records: List<ServiceRecord>): List<AppleTv> =
-        throw NotImplementedError("discovery merge")
+        com.fearmikey.hearthremote.core.discovery.RecordMerger.merge(records)
 }
