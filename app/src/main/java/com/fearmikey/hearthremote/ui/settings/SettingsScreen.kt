@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DarkMode
@@ -57,6 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.appContainer
+import com.fearmikey.hearthremote.apps.AppIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.fearmikey.hearthremote.data.SavedDevice
 import com.fearmikey.hearthremote.data.SwipeMode
 import com.fearmikey.hearthremote.data.TouchSensitivity
@@ -194,6 +198,14 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                     )
+                }
+            }
+
+            SectionCard(stringResource(R.string.settings_apps), icon = Icons.Default.Apps) {
+                SettingSwitch(stringResource(R.string.settings_app_icons), stringResource(R.string.settings_app_icons_desc), settings.appIcons) { v ->
+                    store.updateSettings { it.copy(appIcons = v) }
+                    // Off: forget everything that was downloaded.
+                    if (!v) context.appContainer.appScope.launch(Dispatchers.IO) { AppIcons.clear(context) }
                 }
             }
 

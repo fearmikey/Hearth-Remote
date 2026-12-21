@@ -1,6 +1,7 @@
 package com.fearmikey.hearthremote.ui.remote
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,13 +23,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -40,12 +46,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.fearmikey.hearthremote.R
+import com.fearmikey.hearthremote.appContainer
+import com.fearmikey.hearthremote.apps.AppIcons
 import com.fearmikey.hearthremote.data.FavoriteApp
 import com.fearmikey.hearthremote.data.Favorites
 
-/** Square app tile: the first letter or digit of the app's name on the primary container color. */
+/**
+ * Square app tile. With Settings → Show app icons on, the App Store icon (loaded on first show,
+ * cached on disk); otherwise, while loading or when there is none, the first letter or digit of the
+ * app's name on the primary container color.
+ */
 @Composable
 fun AppIcon(bundleId: String, name: String, size: Dp, modifier: Modifier = Modifier) {
+    val icon = rememberAppIcon(bundleId)
+    if (icon != null) {
+        // Square (iOS) icons fill the tile; landscape tvOS icons are fitted on a neutral tile instead of cropped.
+        val square = icon.height > 0 && icon.width.toFloat() / icon.height in 0.87f..1.15f
+        Box(
+            modifier.size(size).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(icon, contentDescription = null, contentScale = if (square) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.size(size))
+        }
+        return
+    }
     Box(
         modifier.size(size).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
@@ -56,6 +80,19 @@ fun AppIcon(bundleId: String, name: String, size: Dp, modifier: Modifier = Modif
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
+}
+
+/** The icon for [bundleId] when app icons are on and one exists; null means "show the letter tile". */
+@Composable
+private fun rememberAppIcon(bundleId: String): ImageBitmap? {
+    val context = LocalContext.current
+    val settings by context.appContainer.store.settings.collectAsState()
+    val on = settings.appIcons
+    val repo = remember(context) { AppIcons.repository(context) }
+    val icon by produceState(if (on) repo.cached(bundleId) else null, bundleId, on) {
+        value = if (on) repo.icon(bundleId) else null
+    }
+    return icon
 }
 
 internal fun appInitial(name: String, bundleId: String): String =

@@ -38,6 +38,8 @@ data class AppSettings(
     val nowPlayingHintDismissed: Boolean = false,
     /** "Long-press an app to pin it to the remote" hint in the Apps sheet closed (or an app was pinned). */
     val pinHintDismissed: Boolean = false,
+    /** Real app icons from Apple's App Store lookup (internet). Off: letter tiles, nothing leaves the LAN. */
+    val appIcons: Boolean = false,
     /** Debug builds only: list the in-app Demo Apple TV. */
     val showDemoDevice: Boolean = true,
 )
@@ -61,6 +63,7 @@ object SettingsCodec {
     const val SETUP_BANNER = P + "setup_banner_dismissed"
     const val NP_HINT = P + "now_playing_hint_dismissed"
     const val PIN_HINT = P + "pin_hint_dismissed"
+    const val APP_ICONS = P + "app_icons"
     const val DEMO = P + "show_demo_device"
 
     fun decode(values: Map<String, *>): AppSettings {
@@ -80,6 +83,7 @@ object SettingsCodec {
             setupBannerDismissed = bool(SETUP_BANNER, d.setupBannerDismissed),
             nowPlayingHintDismissed = bool(NP_HINT, d.nowPlayingHintDismissed),
             pinHintDismissed = bool(PIN_HINT, d.pinHintDismissed),
+            appIcons = bool(APP_ICONS, d.appIcons),
             showDemoDevice = bool(DEMO, d.showDemoDevice),
         )
     }
@@ -98,6 +102,7 @@ object SettingsCodec {
         SETUP_BANNER to s.setupBannerDismissed,
         NP_HINT to s.nowPlayingHintDismissed,
         PIN_HINT to s.pinHintDismissed,
+        APP_ICONS to s.appIcons,
         DEMO to s.showDemoDevice,
     )
 

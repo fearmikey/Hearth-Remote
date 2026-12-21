@@ -5,7 +5,7 @@ Status: phase 1 being built (owner asked for discovery, PIN pairing, full remote
 ## Goal
 Find the Apple TVs on the Wi-Fi network and control them from an Android phone: d-pad and touchpad,
 Back/Home/Play-Pause, volume, sleep/wake, app launcher, keyboard text entry, and a now-playing card
-with artwork and a scrubber. LAN only, no Apple account, F-Droid friendly.
+with artwork and a scrubber. LAN only (except the opt-in App Store icon lookup), no Apple account, F-Droid friendly.
 
 ## Protocols (what tvOS 15+ speaks)
 | Feature | Protocol | Port | Pairing |
