@@ -27,7 +27,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import android.widget.Toast
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -54,6 +57,7 @@ class RemoteSessionService : Service() {
     private var stopping = false
     private var remoteVolume: Boolean? = null
     private var lastShown: List<Any?>? = null
+    private var widgetJob: kotlinx.coroutines.Job? = null
 
     private val volumeProvider = object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
         override fun onAdjustVolume(direction: Int) {
@@ -101,11 +105,55 @@ class RemoteSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // startForegroundService() requires startForeground() soon, whatever the action.
         goForeground()
-        when (val action = intent?.action) {
-            ACTION_KEEP -> if (!sessions.keptAlive.value) stop(close = false)
-            else -> outsideActionFor(action)?.let(::perform) ?: run { if (!sessions.keptAlive.value) stop(close = false) }
+        val action = intent?.action
+        val widgetDevice = LaunchIntents.deviceIdOf(intent)
+        val outside = outsideActionFor(action)
+        when {
+            action == ACTION_KEEP -> if (!sessions.keptAlive.value) stop(close = false)
+            outside != null && widgetDevice != null -> fromWidget(widgetDevice, outside)
+            outside != null -> perform(outside)
+            !sessions.keptAlive.value -> stop(close = false)
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * A widget button for [deviceId]: sent right away on a live session, else after connecting with
+     * the saved pairing. The service then follows its usual rules; without a visible notification
+     * (notifications off, or the setting off) it lets go a moment later and the session closes
+     * after the normal grace period.
+     */
+    private fun fromWidget(deviceId: String, action: OutsideAction) {
+        val name = appContainer.entry(deviceId)?.name ?: getString(R.string.app_name)
+        val live = sessions.deviceId == deviceId && sessions.status.value == RemoteStatus.Connected
+        if (!live && !sessions.openKeptAlive(deviceId)) {
+            giveUp(getString(R.string.widget_not_paired, name), deviceId)
+            return
+        }
+        widgetJob?.cancel()
+        widgetJob = scope.launch {
+            val st = withTimeoutOrNull(WIDGET_CONNECT_MS) {
+                sessions.status.first { it == RemoteStatus.Connected || it is RemoteStatus.Failed || it == RemoteStatus.NotPaired }
+            }
+            if (st != RemoteStatus.Connected) {
+                giveUp(getString(R.string.widget_unreachable, name), deviceId)
+                return@launch
+            }
+            perform(action)
+            val visible = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true &&
+                appContainer.store.settings.value.notificationRemote
+            if (!visible || !sessions.keptAlive.value) {
+                delay(WIDGET_LINGER_MS)
+                stop(close = false)
+            }
+        }
+    }
+
+    /** Short toast, then the app (the remote shows the error with Reconnect / Pair). */
+    private fun giveUp(message: String, deviceId: String) {
+        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+        runCatching { startActivity(LaunchIntents.openRemote(this, deviceId)) }
+        stop(close = sessions.deviceId == deviceId)
     }
 
     private fun goForeground() {
@@ -302,6 +350,8 @@ class RemoteSessionService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val REQ_OPEN = 100
         private const val POLICY_TICK_MS = 10_000L
+        private const val WIDGET_CONNECT_MS = 25_000L
+        private const val WIDGET_LINGER_MS = 1_500L
 
         /** "Remote" channel: low importance, no sound. */
         fun ensureChannel(context: Context) {

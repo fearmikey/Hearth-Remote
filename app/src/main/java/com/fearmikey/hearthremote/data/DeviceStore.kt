@@ -52,4 +52,19 @@ class DeviceStore(context: Context) {
             }
         }
     }
+
+    private val lastDeviceKey = "last_device_id"
+    private val _lastDeviceId = MutableStateFlow(prefs.getString(lastDeviceKey, null))
+
+    /**
+     * The TV whose remote was opened last (Quick Settings tile, home-screen widget, shortcut
+     * order). May point to a forgotten device: resolve it with [get].
+     */
+    val lastDeviceId: StateFlow<String?> = _lastDeviceId.asStateFlow()
+
+    fun setLastDevice(id: String) {
+        if (_lastDeviceId.value == id) return
+        _lastDeviceId.value = id
+        prefs.edit { putString(lastDeviceKey, id) }
+    }
 }

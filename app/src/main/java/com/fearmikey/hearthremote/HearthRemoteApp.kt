@@ -3,6 +3,7 @@ package com.fearmikey.hearthremote
 import android.app.Application
 import android.os.Build
 import com.fearmikey.hearthremote.data.DeviceStore
+import com.fearmikey.hearthremote.outside.OutsideSurfaces
 import com.fearmikey.hearthremote.remote.RemoteSessionManager
 import com.fearmikey.hearthremote.tv.NsdDiscovery
 import com.fearmikey.hearthremote.tv.Simulators
@@ -24,6 +25,9 @@ class AppContainer(private val app: Application) {
 
     /** The remote session; outlives the activity while the notification service holds it. */
     val sessions = RemoteSessionManager(app, this)
+
+    /** Launcher shortcuts and the home-screen widget follow the saved TVs. */
+    val surfaces = OutsideSurfaces(app, store).also { it.start(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
 
     /** Home list: saved devices matched with what discovery sees, plus the debug demo TV. */
     val entries: StateFlow<List<TvEntry>> =

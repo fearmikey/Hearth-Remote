@@ -188,4 +188,18 @@
     <string name="notif_pause">Pause</string>
     <string name="notif_next">Next</string>
     <string name="notif_disconnect">Disconnect</string>
+    <string name="tile_no_tv">No TV paired</string>
+    <!-- %1$s: TV name -->
+    <string name="tile_open_remote">Open the remote for %1$s</string>
+    <string name="widget_label">Hearth Remote</string>
+    <string name="widget_description">Play/pause and TV volume for the TV you used last</string>
+    <string name="widget_no_tv">Pair a TV</string>
+    <string name="widget_preview_name">Living Room</string>
+    <string name="widget_volume_down">Volume down</string>
+    <string name="widget_volume_up">Volume up</string>
+    <!-- %1$s: TV name -->
+    <string name="widget_not_paired">%1$s isn\'t paired. Opening Hearth Remote.</string>
+    <!-- %1$s: TV name -->
+    <string name="widget_unreachable">Can\'t reach %1$s</string>
+    <string name="shortcut_disabled">This TV is no longer paired</string>
 </resources>

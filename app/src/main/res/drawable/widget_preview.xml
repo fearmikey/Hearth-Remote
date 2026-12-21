@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview before Android 12: the widget's shape with its three buttons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="40dp"
+    android:viewportWidth="250"
+    android:viewportHeight="56">
+    <path
+        android:fillColor="#FFFEEAE2"
+        android:pathData="M16,0h218a16,16 0,0 1,16 16v24a16,16 0,0 1,-16 16h-218a16,16 0,0 1,-16 -16v-24a16,16 0,0 1,16 -16z" />
+    <!-- TV name placeholder -->
+    <path
+        android:fillColor="#FF231915"
+        android:pathData="M16,24h76a4,4 0,0 1,0 8h-76a4,4 0,0 1,0 -8z" />
+    <path android:fillColor="#FFFFDBCB" android:pathData="M122,28m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
+    <path android:fillColor="#FFFFDBCB" android:pathData="M168,28m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
+    <path android:fillColor="#FFFFDBCB" android:pathData="M214,28m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
+    <group android:translateX="110" android:translateY="16">
+        <path android:fillColor="#FF341100" android:pathData="M18.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM5,9v6h4l5,5V4L9,9H5z" />
+    </group>
+    <group android:translateX="156" android:translateY="16">
+        <path android:fillColor="#FF341100" android:pathData="M3,6L3,18L12,12zM14,6h2.5v12H14zM18.5,6H21v12h-2.5z" />
+    </group>
+    <group android:translateX="202" android:translateY="16">
+        <path android:fillColor="#FF341100" android:pathData="M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z" />
+    </group>
+</vector>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget colors. Ember palette (light); Android 12+ uses the dynamic system colors (values-v31). -->
+<resources>
+    <color name="widget_background">#FFFEEAE2</color>
+    <color name="widget_on_background">#FF231915</color>
+    <color name="widget_button">#FFFFDBCB</color>
+    <color name="widget_on_button">#FF341100</color>
+</resources>
