@@ -158,9 +158,11 @@
       "files": [
         "app/src/main/java/com/fearmikey/hearthremote/ui/home/HomeScreen.kt",
         "app/src/main/java/com/fearmikey/hearthremote/ui/settings/SettingsScreen.kt",
-        "app/src/main/java/com/fearmikey/hearthremote/ui/setup/SetupGuide.kt"
+        "app/src/main/java/com/fearmikey/hearthremote/ui/setup/OnboardingScreen.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/setup/OnboardingLogic.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/setup/PermissionAccess.kt"
       ],
-      "description": "Home: saved + discovered TVs (cards with model, Online/Offline/Not seen and Paired/Not paired chips), pull to refresh / Scan again, Add by address dialog (host + optional ports, defaults 49153/7000), empty state with mDNS/VLAN help, first-run setup guide (live On/Off for ACCESS_LOCAL_NETWORK on API 37+, Allow -> system prompt or app settings after denials) re-openable from the menu, dismissible Finish setup banner. Discovery runs only while home is started and local network access is granted (Android 17 shows a device picker otherwise). Settings: theme mode, dynamic color (default on), pure black, haptics, volume keys, keep screen on, swipe mode, devices (rename locally, pair now playing, forget with confirmation), debug-only Show Demo Apple TV, about (version, GPL-3.0-or-later, not affiliated with Apple, source link)."
+      "description": "Home: saved + discovered TVs (cards with model, Online/Offline/Not seen and Paired/Not paired chips), pull to refresh / Scan again, Add by address dialog (host + optional ports, defaults 49153/7000), empty state with mDNS/VLAN help, full-screen setup guide (OnboardingScreen: HorizontalPager with progress dots, Back between pages; pages from onboardingPages: Welcome, Local network access on API 37+, Notifications on API 33+ while notificationRemote is on, Ready). First launch (setupGuideShown=false) shows it instead of the back stack (AppRoot; Back on page 1 leaves the app; Get started sets setupGuideShown). Reopened from the home menu, the Finish setup card or the empty state as route 'setup', starting at onboardingStartPage (first page still needing action, else Welcome). Permission pages: Allow -> system prompt, Open settings once Android stops asking (PermissionAccess.needsSettings), granted state re-read on resume (check mark + Continue), Not now. Users upgrading with setupGuideShown=true never see it forced; the Finish setup card (showSetupBanner, persistent Not now) appears while local network access is missing. Discovery runs only while home is started and local network access is granted (Android 17 shows a device picker otherwise). Settings: theme mode, dynamic color (default on), pure black, haptics, volume keys, keep screen on, swipe mode, devices (rename locally, pair now playing, forget with confirmation), debug-only Show Demo Apple TV, about (version, GPL-3.0-or-later, not affiliated with Apple, source link)."
     }
   },
   "tests": {
@@ -193,7 +195,7 @@
   "feature_map": {
     "discovery": "tv/NsdDiscovery.kt, tv/DeviceList.kt, ui/home/HomeScreen.kt",
     "add_by_address": "ui/home/HomeScreen.kt AddByAddressDialog, tv/DeviceList.kt normalizeHost/parsePort",
-    "setup_guide_local_network_permission": "ui/setup/SetupGuide.kt, ui/home/HomeScreen.kt (banner, auto-open once)",
+    "setup_guide_local_network_permission": "ui/setup/OnboardingScreen.kt + OnboardingLogic.kt (pages, start page, banner rule) + PermissionAccess.kt (rememberLocalNetworkAccess / rememberNotificationAccess); AppRoot (first-run gate, route 'setup'); ui/home/HomeScreen.kt (Finish setup card, menu entry, onSetupGuide)",
     "pairing_wizard": "pairing/PairingViewModel.kt, ui/pairing/PairingScreen.kt",
     "remote_buttons_touchpad_dpad": "ui/remote/RemoteScreen.kt, ui/remote/ControlPad.kt, remote/RemoteLogic.kt",
     "now_playing_scrubber": "ui/remote/NowPlayingCard.kt, remote/RemoteViewModel.kt",
@@ -201,7 +203,7 @@
     "keyboard": "ui/remote/RemoteSheets.kt KeyboardSheet, RemoteViewModel.setText/clearText",
     "volume_keys": "MainActivity.kt VolumeKeyBridge + onKeyDown/onKeyUp, RemoteScreen.kt",
     "volume_availability": "CompanionRemoteControl.handleEvent _iMC -> CompanionMessages.volumeFromMediaControlFlags -> RemoteControl.volumeControl; RemoteViewModel.volumeControl; RemoteScreen volumeUnavailable hint + dialog",
-    "notification_remote": "Settings.notificationRemote (default on) -> RemoteSessionManager.reevaluate on app background -> RemoteSessionService (MediaStyle notification + MediaSession + VolumeProvider) -> RemoteSessionManager.media/press -> RemoteControl; SettingsScreen switch + 'Notifications are off' row with Allow (rememberNotificationAccess in ui/setup/SetupGuide.kt); notification tap -> LaunchIntents.openRemote -> MainActivity -> AppRoot BackStack.forLaunch",
+    "notification_remote": "Settings.notificationRemote (default on) -> RemoteSessionManager.reevaluate on app background -> RemoteSessionService (MediaStyle notification + MediaSession + VolumeProvider) -> RemoteSessionManager.media/press -> RemoteControl; SettingsScreen switch + 'Notifications are off' row with Allow (rememberNotificationAccess in ui/setup/PermissionAccess.kt; first ask on the onboarding Notifications page); notification tap -> LaunchIntents.openRemote -> MainActivity -> AppRoot BackStack.forLaunch",
     "haptics_keep_screen_on": "ui/remote/RemoteScreen.kt",
     "settings_and_device_management": "ui/settings/SettingsScreen.kt, data/DeviceStore.kt",
     "theme": "ui/theme/Theme.kt, MainActivity.kt",

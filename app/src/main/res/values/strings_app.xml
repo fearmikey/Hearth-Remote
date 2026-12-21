@@ -16,19 +16,34 @@
     <string name="home_empty_title">No Apple TVs found yet</string>
     <string name="home_empty_body">Make sure the Apple TV is on and connected to the same Wi-Fi as this phone. If your TV is on another network segment (VLAN) that doesn\'t pass mDNS, use Add by address.</string>
 
-    <!-- Setup guide -->
+    <!-- Setup guide (onboarding) -->
     <string name="setup_title">Setup guide</string>
-    <string name="setup_intro">Hearth Remote talks to your Apple TV directly over your local network. No account, no cloud.</string>
-    <string name="setup_step_network_title">Local network access</string>
-    <string name="setup_step_network_body">Android asks before an app may talk to devices on your network. Without it the app can\'t find or control the TV.</string>
-    <string name="setup_allow">Allow</string>
-    <string name="setup_step_wifi_title">Same network as the TV</string>
-    <string name="setup_step_wifi_body">Discovery only sees TVs on the same Wi-Fi. On a separate VLAN, add the TV by its IP address instead.</string>
-    <string name="setup_step_tv_title">Pair with the PIN</string>
-    <string name="setup_step_tv_body">Tap your TV in the list: it shows a 4-digit PIN to type into this phone. Paired phones appear on the TV under Settings → Remotes and Devices.</string>
     <string name="setup_banner_title">Finish setup</string>
     <string name="setup_banner_body">Local network access is off, so the app can\'t reach your Apple TV.</string>
     <string name="setup_banner_action">Open guide</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_allow">Allow</string>
+    <string name="onboarding_open_settings">Open settings</string>
+    <string name="onboarding_not_now">Not now</string>
+    <string name="onboarding_allowed">Allowed</string>
+    <string name="onboarding_get_started">Get started</string>
+    <!-- %1$d: page number, %2$d: page count -->
+    <string name="onboarding_progress">Page %1$d of %2$d</string>
+    <string name="onboarding_welcome_tagline">A remote for the Apple TVs in your home.</string>
+    <string name="onboarding_welcome_privacy">No account, no cloud, no tracking. Hearth Remote talks to your Apple TV directly on your network.</string>
+    <string name="onboarding_network_title">Local network access</string>
+    <string name="onboarding_network_body">Android asks before an app may talk to devices on your network. Hearth Remote needs it to find your Apple TV and send it your button presses.</string>
+    <string name="onboarding_network_denied">Without it, the app can\'t find or control your TV. You can turn it on later from the Finish setup card.</string>
+    <string name="onboarding_network_settings_hint">Android won\'t ask again. Open the app\'s settings and allow Nearby devices / local network access.</string>
+    <string name="onboarding_notifications_title">Remote in your notifications</string>
+    <string name="onboarding_notifications_body">When you leave the app while a TV is connected, play/pause, skip and the TV\'s volume stay in your notifications and on the lock screen.</string>
+    <string name="onboarding_notifications_optional">Optional. Without it the remote closes a few seconds after you leave the app. You can change this later in Settings.</string>
+    <string name="onboarding_notifications_settings_hint">Android won\'t ask again. Open the app\'s notification settings to allow them.</string>
+    <string name="onboarding_ready_title">You\'re ready</string>
+    <string name="onboarding_ready_wifi_title">Same Wi-Fi as the TV</string>
+    <string name="onboarding_ready_wifi_body">The app finds TVs on the same Wi-Fi. If your TV is on another network segment (VLAN), use Add by address with its IP address.</string>
+    <string name="onboarding_ready_pair_title">Pair with a PIN</string>
+    <string name="onboarding_ready_pair_body">Tap your TV in the list. It shows a 4-digit PIN; type it on this phone. Paired phones appear on the TV under Settings → Remotes and Devices.</string>
 
     <!-- Add by address -->
     <string name="add_help">For TVs that discovery can\'t see, e.g. on another VLAN. Ports can stay empty.</string>

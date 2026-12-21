@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,11 +37,14 @@ import com.fearmikey.hearthremote.ui.home.HomeScreen
 import com.fearmikey.hearthremote.ui.pairing.PairingScreen
 import com.fearmikey.hearthremote.ui.remote.RemoteScreen
 import com.fearmikey.hearthremote.ui.settings.SettingsScreen
+import com.fearmikey.hearthremote.ui.setup.OnboardingScreen
 
-/** Routes of the tiny back stack: "home", "settings", "pair:<id>", "pairnp:<id>", "remote:<id>". */
+/** Routes of the tiny back stack: "home", "settings", "setup", "pair:<id>", "pairnp:<id>", "remote:<id>". */
 private object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
+    /** The setup guide reopened from home (first run shows it instead of the stack). */
+    const val SETUP = "setup"
     const val PAIR = "pair:"
     const val PAIR_NOW_PLAYING = "pairnp:"
     const val REMOTE = "remote:"
@@ -89,6 +93,16 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
 
     BackHandler(enabled = stack.size > 1) { pop() }
 
+    // First launch: the full-screen setup guide instead of home; Back on its first page leaves the app.
+    val settings by LocalContext.current.appContainer.store.settings.collectAsState()
+    if (!settings.setupGuideShown) {
+        val store = LocalContext.current.appContainer.store
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            OnboardingScreen(firstRun = true, onDone = { store.updateSettings { it.copy(setupGuideShown = true) } })
+        }
+        return
+    }
+
     // Opened for one TV (notification, tile, widget, shortcut): that remote on top of home.
     val context = LocalContext.current
     LaunchedEffect(launchDeviceId) {
@@ -123,7 +137,9 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
                                     push(if (entry.paired) Routes.REMOTE + entry.id else Routes.PAIR + entry.id)
                                 },
                                 onSettings = { push(Routes.SETTINGS) },
+                                onSetupGuide = { push(Routes.SETUP) },
                             )
+                            route == Routes.SETUP -> OnboardingScreen(firstRun = false, onDone = ::pop)
                             route == Routes.SETTINGS -> SettingsScreen(
                                 onBack = ::pop,
                                 onPairNowPlaying = { id -> push(Routes.PAIR_NOW_PLAYING + id) },
