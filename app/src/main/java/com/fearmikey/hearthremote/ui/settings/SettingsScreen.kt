@@ -69,6 +69,7 @@ import com.fearmikey.hearthremote.ui.common.SectionCard
 import com.fearmikey.hearthremote.ui.common.SettingSwitch
 import com.fearmikey.hearthremote.ui.common.TextInputDialog
 import com.fearmikey.hearthremote.ui.theme.supportsDynamicColor
+import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewSettingsRow
 
 const val SOURCE_URL = "https://github.com/fearmikey/Hearth-Remote"
 
@@ -223,6 +224,7 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
             SectionCard(stringResource(R.string.settings_about), icon = Icons.Default.Info) {
                 val uri = LocalUriHandler.current
                 Text(stringResource(R.string.settings_about_version, version), style = MaterialTheme.typography.titleSmall)
+                WhatsNewSettingsRow(version)
                 Text(
                     stringResource(R.string.settings_about_text),
                     style = MaterialTheme.typography.bodyMedium,

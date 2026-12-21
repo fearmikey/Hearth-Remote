@@ -38,6 +38,10 @@ data class AppSettings(
     val nowPlayingHintDismissed: Boolean = false,
     /** Debug builds only: list the in-app Demo Apple TV. */
     val showDemoDevice: Boolean = true,
+    /** versionCode the user last opened ("What's new" popup); 0 = none recorded (fresh install, or 0.1.0, which predates it). */
+    val lastSeenVersionCode: Int = 0,
+    /** versionName the user last opened, for the skipped-versions range of "What's new"; "" = none recorded. */
+    val lastSeenVersionName: String = "",
 )
 
 /**
@@ -59,6 +63,8 @@ object SettingsCodec {
     const val SETUP_BANNER = P + "setup_banner_dismissed"
     const val NP_HINT = P + "now_playing_hint_dismissed"
     const val DEMO = P + "show_demo_device"
+    const val LAST_SEEN_CODE = P + "last_seen_version_code"
+    const val LAST_SEEN_NAME = P + "last_seen_version_name"
 
     fun decode(values: Map<String, *>): AppSettings {
         val d = AppSettings()
@@ -77,6 +83,8 @@ object SettingsCodec {
             setupBannerDismissed = bool(SETUP_BANNER, d.setupBannerDismissed),
             nowPlayingHintDismissed = bool(NP_HINT, d.nowPlayingHintDismissed),
             showDemoDevice = bool(DEMO, d.showDemoDevice),
+            lastSeenVersionCode = (values[LAST_SEEN_CODE] as? Int)?.takeIf { it >= 0 } ?: d.lastSeenVersionCode,
+            lastSeenVersionName = values[LAST_SEEN_NAME] as? String ?: d.lastSeenVersionName,
         )
     }
 
@@ -94,6 +102,8 @@ object SettingsCodec {
         SETUP_BANNER to s.setupBannerDismissed,
         NP_HINT to s.nowPlayingHintDismissed,
         DEMO to s.showDemoDevice,
+        LAST_SEEN_CODE to s.lastSeenVersionCode,
+        LAST_SEEN_NAME to s.lastSeenVersionName,
     )
 
     inline fun <reified E : Enum<E>> enumOr(raw: Any?, default: E): E =
