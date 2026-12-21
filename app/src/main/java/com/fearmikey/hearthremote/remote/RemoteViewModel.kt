@@ -19,6 +19,9 @@ import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteControl
 import com.fearmikey.hearthremote.core.api.RemoteKey
 import com.fearmikey.hearthremote.core.hap.HapCredentials
+import com.fearmikey.hearthremote.data.FavoriteApp
+import com.fearmikey.hearthremote.data.Favorites
+import com.fearmikey.hearthremote.data.PinResult
 import com.fearmikey.hearthremote.tv.CoreError
 import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
 import com.fearmikey.hearthremote.tv.DEFAULT_COMPANION_PORT
@@ -409,6 +412,40 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         idleCloseJob?.cancel()
         close()
+    }
+
+    // Favorites: apps pinned to this TV's remote screen, stored per device in DeviceStore
+    // (`store.favorites` is the observable list; these change it for the current device).
+
+    /** Pins [app] for the current TV. [PinResult.Full] means the caller should offer [replacePin]. */
+    fun pin(app: LaunchableApp): PinResult {
+        val id = deviceId ?: return PinResult.AlreadyPinned
+        val result = Favorites.pin(container.store.favoritesOf(id), FavoriteApp(app.bundleId, app.name))
+        if (result is PinResult.Pinned) {
+            container.store.setFavorites(id, result.list)
+            // Pinning shows the user knows the gesture: the hint in the Apps sheet has done its job.
+            if (!container.store.settings.value.pinHintDismissed) container.store.updateSettings { it.copy(pinHintDismissed = true) }
+        }
+        return result
+    }
+
+    fun unpin(bundleId: String) {
+        val id = deviceId ?: return
+        container.store.setFavorites(id, Favorites.unpin(container.store.favoritesOf(id), bundleId))
+    }
+
+    /** Full row: replaces the pinned app [oldBundleId] with [app] (which goes to the end of the row). */
+    fun replacePin(oldBundleId: String, app: LaunchableApp) {
+        val id = deviceId ?: return
+        container.store.setFavorites(id, Favorites.replace(container.store.favoritesOf(id), oldBundleId, FavoriteApp(app.bundleId, app.name)))
+    }
+
+    /** Keeps the cached names in step with the TV (an app renamed in an update). */
+    fun refreshFavoriteNames(apps: List<LaunchableApp>) {
+        val id = deviceId ?: return
+        val current = container.store.favoritesOf(id)
+        val next = Favorites.refreshNames(current, apps.associate { it.bundleId to it.name })
+        if (next != current) container.store.setFavorites(id, next)
     }
 
     private companion object {

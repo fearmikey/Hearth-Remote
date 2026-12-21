@@ -76,6 +76,7 @@ import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteKey
 import com.fearmikey.hearthremote.data.PadMode
+import com.fearmikey.hearthremote.remote.AppsState
 import com.fearmikey.hearthremote.remote.NowPlayingStatus
 import com.fearmikey.hearthremote.remote.RemoteStatus
 import com.fearmikey.hearthremote.remote.RemoteViewModel
@@ -119,6 +120,9 @@ fun RemoteScreen(
     val npStatus by vm.nowPlayingStatus.collectAsState()
     val artwork by vm.artwork.collectAsState()
     val apps by vm.apps.collectAsState()
+    val allFavorites by container.store.favorites.collectAsState()
+    val favorites = allFavorites[deviceId].orEmpty()
+    LaunchedEffect(apps) { (apps as? AppsState.Loaded)?.let { vm.refreshFavoriteNames(it.apps) } }
     val connected = status == RemoteStatus.Connected
     val volumeControl by vm.volumeControl.collectAsState()
     // Unknown (null) counts as available: only a TV that said "no volume" greys the buttons out.
@@ -247,6 +251,16 @@ fun RemoteScreen(
                 }
             }
 
+            // Apps pinned from the Apps sheet (hidden when none are pinned).
+            if (favorites.isNotEmpty()) {
+                FavoritesRow(
+                    favorites = favorites,
+                    enabled = connected,
+                    onLaunch = { app -> buzz(); vm.launch(app.bundleId) },
+                    onUnpin = { app -> vm.unpin(app.bundleId) },
+                )
+            }
+
             val modes = listOf(PadMode.TOUCHPAD to R.string.remote_mode_touchpad, PadMode.DPAD to R.string.remote_mode_dpad)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 modes.forEachIndexed { i, (mode, label) ->
@@ -325,8 +339,14 @@ fun RemoteScreen(
     if (showApps) {
         AppsSheet(
             state = apps,
+            favorites = favorites,
+            showPinHint = !settings.pinHintDismissed,
             onRetry = { vm.loadApps(force = true) },
             onLaunch = { app -> buzz(); vm.launch(app.bundleId); showApps = false },
+            onPin = vm::pin,
+            onUnpin = vm::unpin,
+            onReplacePin = vm::replacePin,
+            onDismissPinHint = { container.store.updateSettings { it.copy(pinHintDismissed = true) } },
             onDismiss = { showApps = false },
         )
     }

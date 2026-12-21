@@ -1,7 +1,7 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-20",
+    "last_updated": "2026-12-21",
     "app_version": "0.1.0 (versionCode 1)"
   },
   "project": {
@@ -110,9 +110,10 @@
       "files": [
         "app/src/main/java/com/fearmikey/hearthremote/data/Settings.kt",
         "app/src/main/java/com/fearmikey/hearthremote/data/SavedDevice.kt",
-        "app/src/main/java/com/fearmikey/hearthremote/data/DeviceStore.kt"
+        "app/src/main/java/com/fearmikey/hearthremote/data/DeviceStore.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/data/Favorites.kt"
       ],
-      "description": "SharedPreferences \"hearth\" (excluded from backup and device transfer). AppSettings (themeMode, dynamicColor, pureBlack, haptics, volumeKeys, keepScreenOn, swipeMode TOUCH/ARROWS, padMode TOUCHPAD/DPAD, setupGuideShown, setupBannerDismissed, nowPlayingHintDismissed, showDemoDevice) as flat \"setting.*\" keys via SettingsCodec (malformed values fall back to defaults). SavedDevice (id, name, host, ports, model, companion/AirPlay credentials as pyatv-format HapCredentials strings, customName, manual) stored one per key \"device:<id>\" as URL-encoded \"|\"-joined v1 record via DeviceCodec. DeviceStore exposes devices/settings StateFlows; forget() deletes both credential sets."
+      "description": "SharedPreferences \"hearth\" (excluded from backup and device transfer). AppSettings (themeMode, dynamicColor, pureBlack, haptics, volumeKeys, keepScreenOn, swipeMode TOUCH/ARROWS, padMode TOUCHPAD/DPAD, setupGuideShown, setupBannerDismissed, nowPlayingHintDismissed, pinHintDismissed, showDemoDevice) as flat \"setting.*\" keys via SettingsCodec (malformed values fall back to defaults). SavedDevice (id, name, host, ports, model, companion/AirPlay credentials as pyatv-format HapCredentials strings, customName, manual) stored one per key \"device:<id>\" as URL-encoded \"|\"-joined v1 record via DeviceCodec. DeviceStore exposes devices/settings StateFlows; forget() deletes both credential sets. Pinned apps per device under \"favorites:<id>\" (FavoritesCodec, max 6); forget() deletes them too."
     },
     "app_tv": {
       "files": [
@@ -140,7 +141,8 @@
         "app/src/main/java/com/fearmikey/hearthremote/ui/remote/RemoteScreen.kt",
         "app/src/main/java/com/fearmikey/hearthremote/ui/remote/NowPlayingCard.kt",
         "app/src/main/java/com/fearmikey/hearthremote/ui/remote/ControlPad.kt",
-        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/RemoteSheets.kt"
+        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/RemoteSheets.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/ui/remote/AppTiles.kt"
       ],
       "description": "RemoteViewModel: connectRemote with saved credentials (20 s timeout), then connectNowPlaying in parallel when AirPlay credentials exist; RemoteStatus Connecting/Connected/NotPaired/Failed(CoreError) with Reconnect; power/keyboard/volumeControl/nowPlaying flows; artwork via artwork(600) decoded to ImageBitmap per artworkId; ordered touch channel; debounced setText; command failures as snackbar events. Screen: now-playing card (artwork, title, artist/app, prev/play-pause/next, scrubber extrapolated with rate, seek on release) or a dismissible \"See what's playing\" nudge; Touchpad (touch slop -> DOWN/MOVE/UP in a 1000x1000 pad, or one arrow per swipe in ARROWS mode; tap -> SELECT) / D-pad toggle; buttons Back (MENU), Home (long-press HOLD), Play/Pause, Controls (CONTROL_CENTER), Volume -/+, Apps sheet (searchable grid, launch), Keyboard sheet (auto-opens when the TV focuses a field). Power toggle in the top bar. Haptics, volume keys and keep-screen-on follow settings. When the TV reports no volume control (_iMC _mcF without 0x100: Volume Control on IR or CEC off) Volume -/+ are greyed out with a 'Why?' dialog pointing to Settings > Remotes and Devices > Volume Control = Auto, and the phone's volume keys stay with the phone; unknown (no _iMC yet) counts as available. RemoteLogic: padPoint, classifySwipe, isTap, extrapolatePosition, progressFraction, formatTime, volumeKeyToRemote, filterApps."
     },
@@ -158,7 +160,7 @@
     "unit_companion": "core/src/test/kotlin/com/fearmikey/hearthremote/core/companion/OpackTest.kt, CompanionFramesTest.kt, KeyedArchiveTest.kt, CompanionMessagesTest.kt: golden bytes from pyatv (opack.pack, Chacha20Cipher frames, HKDF session keys, plistlib RTI payloads), builders and mappings; CompanionSessionTest.kt: session logic against an in-process scripted peer (setup order, xid matching, events, _em errors, socket loss -> Disconnected(error), idempotent close + goodbye frames); CompanionFakeDeviceE2ETest.kt: opt-in (HEARTH_FAKE_ATV=host:port[,fake-log]) against pyatv scripts/fake_device.py --companion --debug: pair (PIN 1111, wrong PIN, bad credentials), every key, double tap/hold, media, apps, launch, text set/append/clear, swipe, power off/on, close",
     "unit_discovery": "core/src/test/kotlin/com/fearmikey/hearthremote/core/discovery/RecordMergerTest.kt: realistic TXT maps (pyatv fake_device fields, tvOS 18 AirPlay/companion, HomePod, Mac), id preference, filtering, IPv6 merge, escapes",
     "unit_nowplaying": "core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/{ProtobufCodecTest,BplistTest,AirPlayTransportTest,MrpMessagesTest}.kt with golden vectors in core/src/test/resources/golden/nowplaying_vectors.txt printed by tools/fakeatv/golden_vectors.py from pyatv's protobuf classes, plistlib, HAPSession, DataStreamChannel, opack and http formatting; plus player-state merging. Opt-in e2e: core/src/test/kotlin/com/fearmikey/hearthremote/core/nowplaying/NowPlayingE2ETest.kt runs when HEARTH_FAKE_AIRPLAY=host:port points at tools/fakeatv/fake_airplay_mrp.py (control port = port+1): PIN pairing, tunnel, now playing, artwork, seek, live state change, Disconnected on fake exit. The fake (Python, pyatv venv; README in tools/fakeatv/) does HAP pair-setup/verify via pyatv server_auth, encrypted RTSP, event + MRP data channels and scripted now-playing state changed over a JSON-lines control port, logging every message.",
-    "unit_app": "app/src/test/java/com/fearmikey/hearthremote/: DataCodecTest (settings/device codecs, malformed input), DeviceListTest (fallback merge, Apple TV filter, saved/discovered matching, host/port parsing, service types, model names), RemoteLogicTest (pad mapping, swipe/tap, progress extrapolation, time format, volume keys, app filter, back stack, PIN sanitizing), CoreErrorsTest (NotImplementedError, TLV codes, socket errors, coroutine timeout). 24 tests."
+    "unit_app": "app/src/test/java/com/fearmikey/hearthremote/: DataCodecTest (settings/device codecs, malformed input), DeviceListTest (fallback merge, Apple TV filter, saved/discovered matching, host/port parsing, service types, model names), RemoteLogicTest (pad mapping, swipe/tap, progress extrapolation, time format, volume keys, app filter, back stack, PIN sanitizing), CoreErrorsTest (NotImplementedError, TLV codes, socket errors, coroutine timeout). FavoritesTest (favorites codec: malformed values, cap at 6, order; pin/unpin/replace/refreshNames)."
   },
   "known_gaps_and_stubs": [
     "Companion: RemoteKey.SIRI throws UnsupportedOperationException (needs a microphone audio stream; pyatv has no Siri support either).",
@@ -187,6 +189,7 @@
     "remote_buttons_touchpad_dpad": "ui/remote/RemoteScreen.kt, ui/remote/ControlPad.kt, remote/RemoteLogic.kt",
     "now_playing_scrubber": "ui/remote/NowPlayingCard.kt, remote/RemoteViewModel.kt",
     "apps_launcher": "ui/remote/RemoteSheets.kt AppsSheet, RemoteViewModel.loadApps/launch",
+    "favorite_apps_row": "data/Favorites.kt (Favorites rules: max 6, pin order, replace; FavoritesCodec `favorites:<deviceId>` = v1|bundleId,name pairs URL-encoded), DeviceStore.favorites/favoritesOf/setFavorites (removed in forget), RemoteViewModel.pin/unpin/replacePin/refreshFavoriteNames, RemoteSheets.kt AppsSheet long-press menu + accessibility action, PinHint (settings.pinHintDismissed, also set by the first pin), ReplacePinDialog when full; ui/remote/AppTiles.kt AppIcon letter tile + FavoritesRow (~62 dp, between now playing/nudge and the pad-mode toggle, hidden when empty)",
     "keyboard": "ui/remote/RemoteSheets.kt KeyboardSheet, RemoteViewModel.setText/clearText",
     "volume_keys": "MainActivity.kt VolumeKeyBridge + onKeyDown/onKeyUp, RemoteScreen.kt",
     "volume_availability": "CompanionRemoteControl.handleEvent _iMC -> CompanionMessages.volumeFromMediaControlFlags -> RemoteControl.volumeControl; RemoteViewModel.volumeControl; RemoteScreen volumeUnavailable hint + dialog",

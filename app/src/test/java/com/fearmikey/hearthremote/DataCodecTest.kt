@@ -20,7 +20,7 @@ class DataCodecTest {
         val s = AppSettings(
             themeMode = ThemeMode.DARK, dynamicColor = false, pureBlack = true, haptics = false,
             volumeKeys = false, keepScreenOn = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
-            setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, showDemoDevice = false,
+            setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, pinHintDismissed = true, showDemoDevice = false,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
     }

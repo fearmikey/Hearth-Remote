@@ -38,6 +38,7 @@ class DeviceStore(context: Context) {
     fun forget(id: String) {
         prefs.edit { remove(DeviceCodec.key(id)) }
         _devices.update { list -> list.filterNot { it.id == id } }
+        setFavorites(id, emptyList())
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -51,5 +52,20 @@ class DeviceStore(context: Context) {
                 }
             }
         }
+    }
+
+    private val _favorites = MutableStateFlow(FavoritesCodec.decodeAll(prefs.all))
+    /** Apps pinned to the remote screen, by device id (devices without pins are absent). */
+    val favorites: StateFlow<Map<String, List<FavoriteApp>>> = _favorites.asStateFlow()
+
+    fun favoritesOf(deviceId: String): List<FavoriteApp> = _favorites.value[deviceId].orEmpty()
+
+    /** Replaces the pinned apps of [deviceId]; an empty list removes the key. */
+    fun setFavorites(deviceId: String, list: List<FavoriteApp>) {
+        val capped = list.take(Favorites.MAX)
+        prefs.edit {
+            if (capped.isEmpty()) remove(FavoritesCodec.key(deviceId)) else putString(FavoritesCodec.key(deviceId), FavoritesCodec.encode(capped))
+        }
+        _favorites.update { m -> if (capped.isEmpty()) m - deviceId else m + (deviceId to capped) }
     }
 }

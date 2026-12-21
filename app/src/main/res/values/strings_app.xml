@@ -119,6 +119,18 @@
     <string name="keyboard_focused">Typing goes to the text field on the TV</string>
     <string name="keyboard_not_focused">No text field is selected on the TV</string>
     <string name="keyboard_placeholder">Type here</string>
+    <string name="apps_pin">Pin to remote</string>
+    <string name="apps_unpin">Unpin from remote</string>
+    <string name="apps_pinned">Pinned to remote</string>
+    <string name="apps_pin_hint">Long-press an app to pin it to the remote</string>
+    <string name="apps_pin_hint_close">Close hint</string>
+    <string name="apps_pin_full_title">The remote row is full</string>
+    <plurals name="apps_pin_full_text">
+        <item quantity="one">You can pin up to %1$d app. Pick the one to replace with %2$s.</item>
+        <item quantity="other">You can pin up to %1$d apps. Pick one to replace with %2$s.</item>
+    </plurals>
+    <string name="favorites_row">Pinned apps</string>
+    <string name="favorites_open">Open %1$s</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

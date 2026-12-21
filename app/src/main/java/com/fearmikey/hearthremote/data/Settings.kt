@@ -36,6 +36,8 @@ data class AppSettings(
     val setupBannerDismissed: Boolean = false,
     /** "Show what's playing" hint on the remote screen closed with Not now. */
     val nowPlayingHintDismissed: Boolean = false,
+    /** "Long-press an app to pin it to the remote" hint in the Apps sheet closed (or an app was pinned). */
+    val pinHintDismissed: Boolean = false,
     /** Debug builds only: list the in-app Demo Apple TV. */
     val showDemoDevice: Boolean = true,
 )
@@ -58,6 +60,7 @@ object SettingsCodec {
     const val SETUP_SHOWN = P + "setup_guide_shown"
     const val SETUP_BANNER = P + "setup_banner_dismissed"
     const val NP_HINT = P + "now_playing_hint_dismissed"
+    const val PIN_HINT = P + "pin_hint_dismissed"
     const val DEMO = P + "show_demo_device"
 
     fun decode(values: Map<String, *>): AppSettings {
@@ -76,6 +79,7 @@ object SettingsCodec {
             setupGuideShown = bool(SETUP_SHOWN, d.setupGuideShown),
             setupBannerDismissed = bool(SETUP_BANNER, d.setupBannerDismissed),
             nowPlayingHintDismissed = bool(NP_HINT, d.nowPlayingHintDismissed),
+            pinHintDismissed = bool(PIN_HINT, d.pinHintDismissed),
             showDemoDevice = bool(DEMO, d.showDemoDevice),
         )
     }
@@ -93,6 +97,7 @@ object SettingsCodec {
         SETUP_SHOWN to s.setupGuideShown,
         SETUP_BANNER to s.setupBannerDismissed,
         NP_HINT to s.nowPlayingHintDismissed,
+        PIN_HINT to s.pinHintDismissed,
         DEMO to s.showDemoDevice,
     )
 
