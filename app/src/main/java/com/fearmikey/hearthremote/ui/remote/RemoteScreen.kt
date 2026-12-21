@@ -1,6 +1,24 @@
 package com.fearmikey.hearthremote.ui.remote
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.fearmikey.hearthremote.remote.SwitchAction
+import com.fearmikey.hearthremote.remote.SwitcherItem
+import com.fearmikey.hearthremote.remote.TvAvailability
+import com.fearmikey.hearthremote.remote.showSwitcher
+import com.fearmikey.hearthremote.remote.switchAction
+import com.fearmikey.hearthremote.remote.switcherItems
+import com.fearmikey.hearthremote.ui.common.StatusChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -99,6 +117,8 @@ fun RemoteScreen(
     onPair: () -> Unit,
     onPairNowPlaying: () -> Unit,
     onSettings: () -> Unit,
+    /** Picked another TV in the title's switcher: open its remote, or its pairing when unpaired. */
+    onSwitch: (SwitchAction) -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val settings by container.store.settings.collectAsState()
@@ -109,7 +129,9 @@ fun RemoteScreen(
     // reconnects when the screen is visible again.
     LifecycleStartEffect(vm) {
         vm.onForeground()
-        onStopOrDispose { vm.onBackground() }
+        // After a switch the old screen is disposed while the new TV's session is already open:
+        // only the screen that owns the session may start its idle close.
+        onStopOrDispose { if (vm.deviceId == null || vm.deviceId == deviceId) vm.onBackground() }
     }
 
     val status by vm.status.collectAsState()
@@ -163,23 +185,49 @@ fun RemoteScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(entry?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            stringResource(
-                                when (status) {
-                                    RemoteStatus.Connected -> if (power == PowerState.OFF) R.string.remote_status_asleep else R.string.remote_status_connected
-                                    RemoteStatus.Connecting -> R.string.remote_status_connecting
-                                    RemoteStatus.NotPaired -> R.string.home_not_paired
-                                    is RemoteStatus.Failed -> R.string.remote_status_disconnected
-                                }
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = when (status) {
-                                RemoteStatus.Connected -> if (power == PowerState.OFF) StatusColors.idle else StatusColors.ok
-                                RemoteStatus.Connecting -> StatusColors.info
-                                else -> StatusColors.warn
-                            },
+                    // Tap the name to switch TVs (only with two or more saved TVs).
+                    val switchItems = remember(entries, deviceId) { switcherItems(entries, deviceId) }
+                    val canSwitch = showSwitcher(switchItems)
+                    var switcherOpen by remember { mutableStateOf(false) }
+                    val switchLabel = stringResource(R.string.remote_switch_tv)
+                    Box {
+                        Row(
+                            if (canSwitch) {
+                                Modifier
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(onClickLabel = switchLabel, role = Role.Button) { switcherOpen = true }
+                                    .padding(end = 4.dp)
+                            } else Modifier,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f, fill = false)) {
+                                Text(entry?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    stringResource(
+                                        when (status) {
+                                            RemoteStatus.Connected -> if (power == PowerState.OFF) R.string.remote_status_asleep else R.string.remote_status_connected
+                                            RemoteStatus.Connecting -> R.string.remote_status_connecting
+                                            RemoteStatus.NotPaired -> R.string.home_not_paired
+                                            is RemoteStatus.Failed -> R.string.remote_status_disconnected
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = when (status) {
+                                        RemoteStatus.Connected -> if (power == PowerState.OFF) StatusColors.idle else StatusColors.ok
+                                        RemoteStatus.Connecting -> StatusColors.info
+                                        else -> StatusColors.warn
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (canSwitch) Icon(Icons.Default.ArrowDropDown, switchLabel)
+                        }
+                        TvSwitcherMenu(
+                            expanded = switcherOpen && canSwitch,
+                            items = switchItems,
+                            onDismiss = { switcherOpen = false },
+                            onPick = { item -> switcherOpen = false; onSwitch(switchAction(item)) },
                         )
                     }
                 },
@@ -338,6 +386,43 @@ fun RemoteScreen(
             onClear = vm::clearText,
             onDismiss = { showKeyboard = false; keyboardAuto = false },
         )
+    }
+}
+
+/** The title's TV list: every saved TV in home order, the current one checked. */
+@Composable
+private fun TvSwitcherMenu(expanded: Boolean, items: List<SwitcherItem>, onDismiss: () -> Unit, onPick: (SwitcherItem) -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.widthIn(min = 240.dp)) {
+        items.forEach { item ->
+            DropdownMenuItem(
+                text = {
+                    Column(Modifier.padding(vertical = 6.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            item.subtitle ?: stringResource(R.string.home_added_by_address),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            when (item.availability) {
+                                TvAvailability.ONLINE -> StatusChip(stringResource(R.string.home_online), StatusColors.ok)
+                                TvAvailability.OFFLINE -> StatusChip(stringResource(R.string.home_offline), StatusColors.idle)
+                                TvAvailability.NOT_SEEN -> StatusChip(stringResource(R.string.home_not_seen), StatusColors.idle)
+                            }
+                            if (!item.paired) StatusChip(stringResource(R.string.home_not_paired), MaterialTheme.colorScheme.tertiary)
+                        }
+                    }
+                },
+                leadingIcon = {
+                    if (item.current) Icon(Icons.Default.Check, stringResource(R.string.remote_switch_current), tint = MaterialTheme.colorScheme.primary)
+                    else Spacer(Modifier.size(24.dp))
+                },
+                onClick = { onPick(item) },
+                modifier = Modifier.semantics { selected = item.current },
+            )
+        }
     }
 }
 

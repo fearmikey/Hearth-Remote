@@ -97,6 +97,8 @@
     <string name="remote_volume_help_title">Volume isn’t available</string>
     <string name="remote_volume_help_body">This Apple TV says it can’t change the volume itself, so it ignores volume buttons from phones. That happens when the volume is controlled by infrared: the Siri Remote sends infrared straight to your TV or sound bar, and a phone can’t.\n\nIf your TV or sound bar supports HDMI-CEC (often called Anynet+, Bravia Sync, SimpLink or similar), turn CEC on there, then on the Apple TV open Settings › Remotes and Devices and set Volume Control to Auto. Older TVs and sound bars without CEC can only be controlled with the Siri Remote.\n\nYour phone’s volume keys control the phone while volume isn’t available.</string>
     <string name="remote_volume_help_ok">Got it</string>
+    <string name="remote_switch_tv">Switch TV</string>
+    <string name="remote_switch_current">Current TV</string>
 
     <!-- Now playing -->
     <string name="np_nothing">Nothing playing</string>

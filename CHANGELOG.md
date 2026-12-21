@@ -4,6 +4,9 @@ All notable changes to Hearth Remote are documented here.
 
 ## [Unreleased]
 
+### Added
+- Quick TV switcher: with more than one TV saved, tap the TV's name at the top of the remote to switch to another one (shows each TV's model and whether it's online; an unpaired TV opens pairing). Back still goes to the home screen.
+
 ### Changed
 - On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
 
