@@ -31,6 +31,9 @@ class CompanionSessionTest {
 
     private val tiD = KeyedArchiveTestData.FAKE_TI_D.hexToBytes()
 
+    /** `_mcF` the peer reports in its _iMC events (256 = volume control available). */
+    @Volatile private var mcF = 256
+
     private fun startPeer() = Thread {
         val s = server.accept()
         peer = s
@@ -54,7 +57,7 @@ class CompanionSessionTest {
                     continue
                 }
                 // Answer out of order with an unrelated event in between to exercise xid matching.
-                send(linkedMapOf("_i" to "_iMC", "_x" to 1234, "_t" to 1, "_c" to mapOf("_mcF" to 256)))
+                send(linkedMapOf("_i" to "_iMC", "_x" to 1234, "_t" to 1, "_c" to mapOf("_mcF" to mcF)))
                 send(linkedMapOf("_i" to id, "_x" to m["_x"], "_t" to 3, "_c" to content))
                 if (id == "_hidC" && (m["_c"] as Map<*, *>)["_hidC"] == 2L && (m["_c"] as Map<*, *>)["_hBtS"] == 2L) {
                     send(linkedMapOf("_i" to "SystemStatus", "_x" to 1, "_t" to 1, "_c" to mapOf("state" to 3)))
@@ -84,6 +87,7 @@ class CompanionSessionTest {
             assertEquals(ConnectionState.Connected, remote.connectionState.value)
             assertEquals(PowerState.OFF, remote.power.value) // FetchAttentionState state 1
             assertEquals(false, remote.keyboard.value.focused) // _tiStart answered without _tiD
+            assertEquals(true, remote.volumeControl.value) // _iMC with _mcF 256 arrived during setup
 
             val deadline = System.currentTimeMillis() + 3000
             while (received.size < 9 && System.currentTimeMillis() < deadline) Thread.sleep(10)
@@ -124,6 +128,18 @@ class CompanionSessionTest {
             }
             remote.close()
             assertEquals(state, remote.connectionState.value) // close() after loss keeps the error
+        }
+    }
+
+    @Test fun volumeControlFollowsMediaControlFlags() = runBlocking {
+        withTimeout(20_000) {
+            mcF = 0x0003 // play + pause only: the TV's volume is on infrared
+            val remote = connect()
+            assertEquals(false, remote.volumeControl.value)
+            mcF = 0x0103 // switched to CEC: the next _iMC turns volume on
+            remote.press(RemoteKey.UP)
+            withTimeout(2000) { remote.volumeControl.first { it == true } }
+            remote.close()
         }
     }
 

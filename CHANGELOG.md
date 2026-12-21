@@ -4,6 +4,9 @@ All notable changes to Hearth Remote are documented here.
 
 ## [Unreleased]
 
+### Changed
+- On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
+
 ## [0.1.0] - 2026-12-20
 
 First release.

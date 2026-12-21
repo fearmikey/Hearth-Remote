@@ -182,6 +182,18 @@ object CompanionMessages {
         else -> PowerState.UNKNOWN
     }
 
+    /** `_mcF` bit set when the TV can change the volume (HDMI-CEC or AirPlay speakers). */
+    const val MEDIA_CONTROL_VOLUME = 0x0100L
+
+    /**
+     * Volume control from an `_iMC` event's `_mcF` flags: true when the TV can change the volume
+     * itself, false when it can't (volume set to infrared, or CEC off), null when `_mcF` is missing.
+     */
+    fun volumeFromMediaControlFlags(content: Map<*, *>?): Boolean? {
+        val flags = (content?.get("_mcF") as? Number)?.toLong() ?: return null
+        return flags and MEDIA_CONTROL_VOLUME != 0L
+    }
+
     /** `_c` of FetchLaunchableApplicationsEvent maps bundle id to display name. */
     fun parseApps(content: Map<*, *>?): List<com.fearmikey.hearthremote.core.api.LaunchableApp> =
         content.orEmpty().mapNotNull { (k, v) ->

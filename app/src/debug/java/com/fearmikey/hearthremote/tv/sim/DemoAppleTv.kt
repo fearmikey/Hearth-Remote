@@ -152,6 +152,7 @@ class DemoAppleTv : TvBackend {
         override val connectionState: StateFlow<ConnectionState> = state.asStateFlow()
         override val power: StateFlow<PowerState> = _power.asStateFlow()
         override val keyboard: StateFlow<KeyboardState> = _keyboard.asStateFlow()
+        override val volumeControl: StateFlow<Boolean?> = MutableStateFlow(true).asStateFlow()
 
         private fun requireOpen() {
             if (state.value != ConnectionState.Connected) throw java.io.IOException("not connected")

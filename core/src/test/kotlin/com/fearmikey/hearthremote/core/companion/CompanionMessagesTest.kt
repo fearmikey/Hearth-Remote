@@ -71,6 +71,15 @@ class CompanionMessagesTest {
         assertEquals(mapOf("_urlS" to "netflix:"), CompanionMessages.launchApp("netflix:"))
     }
 
+    @Test fun volumeFromMediaControlFlags() {
+        assertEquals(true, CompanionMessages.volumeFromMediaControlFlags(mapOf("_mcF" to 256L)))
+        assertEquals(true, CompanionMessages.volumeFromMediaControlFlags(mapOf("_mcF" to 0x0703L)))
+        assertEquals(false, CompanionMessages.volumeFromMediaControlFlags(mapOf("_mcF" to 0x0003L)))
+        assertEquals(false, CompanionMessages.volumeFromMediaControlFlags(mapOf("_mcF" to 0L)))
+        assertEquals(null, CompanionMessages.volumeFromMediaControlFlags(emptyMap<String, Any>()))
+        assertEquals(null, CompanionMessages.volumeFromMediaControlFlags(null))
+    }
+
     @Test fun powerFromSystemStatus() {
         assertEquals(PowerState.OFF, CompanionMessages.powerFromSystemStatus(1))
         assertEquals(PowerState.ON, CompanionMessages.powerFromSystemStatus(2))
