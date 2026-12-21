@@ -1,13 +1,11 @@
 package com.fearmikey.hearthremote.remote
 
 import android.app.Application
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.fearmikey.hearthremote.appContainer
-import com.fearmikey.hearthremote.core.api.ConnectionState
 import com.fearmikey.hearthremote.core.api.KeyboardState
 import com.fearmikey.hearthremote.core.api.LaunchableApp
 import com.fearmikey.hearthremote.core.api.MediaCommand
@@ -18,35 +16,24 @@ import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteControl
 import com.fearmikey.hearthremote.core.api.RemoteKey
-import com.fearmikey.hearthremote.core.hap.HapCredentials
 import com.fearmikey.hearthremote.tv.CoreError
-import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
-import com.fearmikey.hearthremote.tv.DEFAULT_COMPANION_PORT
-import com.fearmikey.hearthremote.tv.backendFor
-import com.fearmikey.hearthremote.tv.classifyAirPlayError
 import com.fearmikey.hearthremote.tv.classifyError
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 sealed interface RemoteStatus {
@@ -73,20 +60,20 @@ sealed interface AppsState {
 }
 
 /**
- * One remote session: the Companion [RemoteControl] plus, with AirPlay credentials, a
- * [NowPlayingSource]. Every core call is wrapped; failures become [RemoteStatus.Failed] or an
- * [errors] event (snackbar), never a crash. The screen calls [open] on entry and [close] when it
- * leaves (the ViewModel outlives the screen).
+ * The remote screen's view of the app-level [RemoteSessionManager] (which owns the Companion
+ * [RemoteControl] and the [NowPlayingSource], so a session can outlive the activity). Every core
+ * call is wrapped; failures become [RemoteStatus.Failed] or an [errors] event (snackbar), never a
+ * crash. The screen calls [open] on entry and [close] when it leaves (the ViewModel outlives the
+ * screen).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RemoteViewModel(app: Application) : AndroidViewModel(app) {
-    private val container = app.appContainer
+    private val sessions = app.appContainer.sessions
 
-    private val _status = MutableStateFlow<RemoteStatus>(RemoteStatus.Connecting)
-    val status: StateFlow<RemoteStatus> = _status.asStateFlow()
+    val status: StateFlow<RemoteStatus> = sessions.status
 
-    private val remote = MutableStateFlow<RemoteControl?>(null)
-    private val source = MutableStateFlow<NowPlayingSource?>(null)
+    private val remote: StateFlow<RemoteControl?> = sessions.remote
+    private val source: StateFlow<NowPlayingSource?> = sessions.source
 
     val power: StateFlow<PowerState> = remote.flatMapLatest { it?.power ?: flowOf(PowerState.UNKNOWN) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PowerState.UNKNOWN)
@@ -98,33 +85,20 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     val nowPlaying: StateFlow<NowPlaying?> = source.flatMapLatest { it?.nowPlaying ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val _npStatus = MutableStateFlow<NowPlayingStatus>(NowPlayingStatus.Unpaired)
-    val nowPlayingStatus: StateFlow<NowPlayingStatus> = _npStatus.asStateFlow()
+    val nowPlayingStatus: StateFlow<NowPlayingStatus> = sessions.nowPlayingStatus
 
-    private val _artwork = MutableStateFlow<ImageBitmap?>(null)
-    val artwork: StateFlow<ImageBitmap?> = _artwork.asStateFlow()
+    val artwork: StateFlow<ImageBitmap?> = sessions.artwork.map { it?.asImageBitmap() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _apps = MutableStateFlow<AppsState>(AppsState.Idle)
     val apps: StateFlow<AppsState> = _apps.asStateFlow()
 
-    private val _errors = MutableSharedFlow<CoreError>(extraBufferCapacity = 4)
-    val errors: SharedFlow<CoreError> = _errors.asSharedFlow()
+    private val _errors = sessions.errorEvents
+    val errors: SharedFlow<CoreError> = sessions.errors
 
-    var deviceId: String? = null
-        private set
+    val deviceId: String? get() = sessions.deviceId
 
-    private var sessionJob: Job? = null
-    private var npJob: Job? = null
     private var textJob: Job? = null
-
-    /** True while the remote screen is started (visible). */
-    private var foreground = false
-    /** Closes the session a while after the screen stops (phone locked, app in background). */
-    private var idleCloseJob: Job? = null
-    /** The session was closed because the screen was stopped; [onForeground] reconnects it. */
-    private var suspended = false
-    /** Automatic reconnects since the last successful connect; capped so a dead TV doesn't loop. */
-    private var autoRetries = 0
     private val touches = Channel<PadTouch>(Channel.UNLIMITED)
 
     init {
@@ -143,182 +117,31 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        // Artwork follows the item's artwork id.
+        // The app list belongs to one session: drop it when the session changes or closes.
         viewModelScope.launch {
-            nowPlaying.map { it?.artworkId }.distinctUntilChanged().collectLatest { id ->
-                _artwork.value = null
-                val s = source.value
-                if (id != null && s != null) _artwork.value = loadArtwork(s)
-            }
+            remote.collect { _apps.value = AppsState.Idle }
         }
     }
 
-    /** Connects to [id] unless this session already belongs to it. */
-    fun open(id: String) {
-        if (deviceId == id && !suspended && _status.value !is RemoteStatus.Failed) return
-        close()
-        deviceId = id
-        connect()
-    }
+    /** Connects to [id] unless the session already belongs to it (a live session is reused). */
+    fun open(id: String) = sessions.open(id)
 
-    fun reconnect() {
-        close(keepId = true)
-        connect()
-    }
+    fun reconnect() = sessions.reconnect()
 
     /**
-     * The remote screen became visible (app opened, phone unlocked). Cancels a pending idle close and
-     * reconnects whatever dropped while the phone was locked: the whole session, or only now playing.
+     * The remote screen became visible (app opened, phone unlocked). Takes the session back from the
+     * notification service, cancels a pending idle close and reconnects whatever dropped.
      */
-    fun onForeground() {
-        foreground = true
-        idleCloseJob?.cancel()
-        idleCloseJob = null
-        if (deviceId == null) return
-        val remoteDead = remote.value?.connectionState?.value is ConnectionState.Disconnected
-        val st = _status.value
-        when {
-            suspended || remoteDead || (st is RemoteStatus.Failed && st.error.isTransient()) -> {
-                autoRetries = 0
-                reconnect()
-            }
-            _npStatus.value.let { it is NowPlayingStatus.Failed && it.error.isTransient() } -> reconnectNowPlaying()
-        }
-    }
+    fun onForeground() = sessions.onForeground()
 
     /**
-     * The remote screen stopped (phone locked, other app). Android may cut the sockets of a locked
-     * phone without either side noticing, so the session is closed cleanly after [IDLE_CLOSE_MS]
-     * and reopened by [onForeground]; a quick app switch keeps it.
+     * The remote screen stopped (phone locked, other app). The session is closed after a grace
+     * period and reopened by [onForeground], or kept by the notification service (setting).
      */
-    fun onBackground() {
-        foreground = false
-        idleCloseJob?.cancel()
-        idleCloseJob = viewModelScope.launch {
-            delay(IDLE_CLOSE_MS)
-            if (!foreground && deviceId != null) {
-                close(keepId = true)
-                suspended = true
-            }
-        }
-    }
-
-    private fun CoreError.isTransient() =
-        this == CoreError.CONNECTION_LOST || this == CoreError.TIMEOUT || this == CoreError.UNREACHABLE || this == CoreError.UNKNOWN
-
-    /** Connection dropped while visible: one quiet retry before showing the error with Reconnect. */
-    private fun autoReconnect(nowPlayingOnly: Boolean) {
-        if (!foreground || autoRetries >= MAX_AUTO_RETRIES) return
-        autoRetries++
-        viewModelScope.launch {
-            delay(AUTO_RETRY_DELAY_MS)
-            if (!foreground) return@launch
-            if (nowPlayingOnly) reconnectNowPlaying() else reconnect()
-        }
-    }
-
-    private fun reconnectNowPlaying() {
-        val id = deviceId ?: return
-        val entry = container.entry(id) ?: return
-        val apCreds = entry.saved?.airPlayCredentials ?: return
-        val job = sessionJob ?: return
-        npJob?.cancel()
-        source.value?.let { runCatching { it.close() } }
-        source.value = null
-        npJob = viewModelScope.launch(job) { connectNowPlaying(entry.host, entry.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
-    }
-
-    private fun connect() {
-        val id = deviceId ?: return
-        val entry = container.entry(id)
-        val creds = entry?.saved?.companionCredentials
-        if (entry == null || creds == null) {
-            _status.value = RemoteStatus.NotPaired
-            return
-        }
-        _status.value = RemoteStatus.Connecting
-        suspended = false
-        sessionJob = viewModelScope.launch {
-            val backend = backendFor(entry.host)
-            val rc = try {
-                withTimeout(CONNECT_TIMEOUT_MS) {
-                    backend.connectRemote(entry.host, entry.companionPort ?: DEFAULT_COMPANION_PORT, HapCredentials.parse(creds), container.clientName)
-                }
-            } catch (t: Throwable) {
-                if (t is CancellationException && t !is TimeoutCancellationException) throw t
-                _status.value = RemoteStatus.Failed(classifyError(t, duringPairVerify = true))
-                return@launch
-            }
-            remote.value = rc
-            _status.value = RemoteStatus.Connected
-            autoRetries = 0
-
-            // Now playing in parallel; its failure never affects the remote.
-            val apCreds = entry.saved.airPlayCredentials
-            if (apCreds != null) {
-                npJob = launch { connectNowPlaying(entry.host, entry.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
-            } else {
-                _npStatus.value = NowPlayingStatus.Unpaired
-            }
-
-            rc.connectionState.collect { cs ->
-                if (cs is ConnectionState.Disconnected && remote.value === rc) {
-                    _status.value = RemoteStatus.Failed(CoreError.CONNECTION_LOST)
-                    autoReconnect(nowPlayingOnly = false)
-                }
-            }
-        }
-    }
-
-    private suspend fun connectNowPlaying(host: String, port: Int, creds: String) {
-        _npStatus.value = NowPlayingStatus.Connecting
-        val s = try {
-            withTimeout(CONNECT_TIMEOUT_MS) {
-                backendFor(host).connectNowPlaying(host, port, HapCredentials.parse(creds), container.clientName)
-            }
-        } catch (t: Throwable) {
-            if (t is CancellationException && t !is TimeoutCancellationException) throw t
-            android.util.Log.w("HearthRemote", "now playing connect failed", t)
-            _npStatus.value = NowPlayingStatus.Failed(classifyAirPlayError(t, duringPairVerify = true))
-            return
-        }
-        source.value = s
-        _npStatus.value = NowPlayingStatus.Connected
-        s.connectionState.collect { cs ->
-            if (cs is ConnectionState.Disconnected && source.value === s) {
-                _npStatus.value = NowPlayingStatus.Failed(CoreError.CONNECTION_LOST)
-                // The remote itself still works: only retry now playing, and only if the remote is up.
-                if (remote.value?.connectionState?.value !is ConnectionState.Disconnected) autoReconnect(nowPlayingOnly = true)
-            }
-        }
-    }
-
-    private suspend fun loadArtwork(s: NowPlayingSource): ImageBitmap? = withContext(Dispatchers.Default) {
-        try {
-            val bytes = s.artwork(ARTWORK_PX) ?: return@withContext null
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            null
-        }
-    }
+    fun onBackground() = sessions.onBackground()
 
     /** Runs [block] on the remote; a failure is reported once as a snackbar event. */
-    private fun send(block: suspend (RemoteControl) -> Unit) {
-        val r = remote.value
-        if (r == null) {
-            _errors.tryEmit(CoreError.CONNECTION_LOST)
-            return
-        }
-        viewModelScope.launch {
-            try {
-                block(r)
-            } catch (t: Throwable) {
-                if (t is CancellationException) throw t
-                _errors.tryEmit(classifyError(t))
-            }
-        }
-    }
+    private fun send(block: suspend (RemoteControl) -> Unit) = sessions.send(block)
 
     fun press(key: RemoteKey, type: PressType = PressType.TAP) = send { it.press(key, type) }
 
@@ -391,32 +214,19 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Closes both sessions; [keepId] keeps the device for [reconnect]. */
     fun close(keepId: Boolean = false) {
-        sessionJob?.cancel()
-        sessionJob = null
-        npJob = null
         textJob?.cancel()
-        remote.value?.let { runCatching { it.close() } }
-        source.value?.let { runCatching { it.close() } }
-        remote.value = null
-        source.value = null
-        _artwork.value = null
         _apps.value = AppsState.Idle
-        _npStatus.value = NowPlayingStatus.Unpaired
-        _status.value = RemoteStatus.Connecting
-        if (!keepId) deviceId = null
+        sessions.close(keepId)
     }
 
     override fun onCleared() {
-        idleCloseJob?.cancel()
-        close()
+        // The activity is gone for good: the session manager decides (idle close, or the
+        // notification service keeps it), so nothing is closed here.
+        textJob?.cancel()
     }
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 20_000L
         const val TEXT_DEBOUNCE_MS = 150L
-        const val ARTWORK_PX = 600
-        const val IDLE_CLOSE_MS = 15_000L
-        const val AUTO_RETRY_DELAY_MS = 1_000L
-        const val MAX_AUTO_RETRIES = 1
     }
 }

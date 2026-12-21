@@ -1,6 +1,7 @@
 package com.fearmikey.hearthremote.ui.setup
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -86,6 +87,53 @@ fun rememberLocalNetworkAccess(onGranted: () -> Unit = {}): LocalNetworkAccess {
         } else {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+}
+
+/** Notification state ([granted] = the app may post notifications; Android 13+ asks at runtime). */
+class NotificationAccess(
+    val granted: Boolean,
+    val request: () -> Unit,
+)
+
+/**
+ * Tracks whether the app may post notifications (the runtime permission on Android 13+, or the
+ * app's notification switch), re-read on every resume. [request] shows the system prompt on
+ * Android 13+ while Android still shows it, else opens the app's notification settings.
+ */
+@Composable
+fun rememberNotificationAccess(onGranted: () -> Unit = {}): NotificationAccess {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
+    fun check() = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+    var granted by remember { mutableStateOf(check()) }
+    var asked by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val ok = check()
+        granted = ok
+        if (ok) onGranted()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val now = check()
+        if (now && !granted) onGranted()
+        granted = now
+    }
+    return NotificationAccess(granted) {
+        val permissionMissing = permission != null &&
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        val canPrompt = permissionMissing && (!asked || (activity != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)))
+        if (permission != null && canPrompt) {
+            asked = true
+            launcher.launch(permission)
+        } else {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

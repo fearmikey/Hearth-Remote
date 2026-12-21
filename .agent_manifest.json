@@ -1,7 +1,7 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-20",
+    "last_updated": "2026-12-21",
     "app_version": "0.1.0 (versionCode 1)"
   },
   "project": {
@@ -142,7 +142,17 @@
         "app/src/main/java/com/fearmikey/hearthremote/ui/remote/ControlPad.kt",
         "app/src/main/java/com/fearmikey/hearthremote/ui/remote/RemoteSheets.kt"
       ],
-      "description": "RemoteViewModel: connectRemote with saved credentials (20 s timeout), then connectNowPlaying in parallel when AirPlay credentials exist; RemoteStatus Connecting/Connected/NotPaired/Failed(CoreError) with Reconnect; power/keyboard/volumeControl/nowPlaying flows; artwork via artwork(600) decoded to ImageBitmap per artworkId; ordered touch channel; debounced setText; command failures as snackbar events. Screen: now-playing card (artwork, title, artist/app, prev/play-pause/next, scrubber extrapolated with rate, seek on release) or a dismissible \"See what's playing\" nudge; Touchpad (touch slop -> DOWN/MOVE/UP in a 1000x1000 pad, or one arrow per swipe in ARROWS mode; tap -> SELECT) / D-pad toggle; buttons Back (MENU), Home (long-press HOLD), Play/Pause, Controls (CONTROL_CENTER), Volume -/+, Apps sheet (searchable grid, launch), Keyboard sheet (auto-opens when the TV focuses a field). Power toggle in the top bar. Haptics, volume keys and keep-screen-on follow settings. When the TV reports no volume control (_iMC _mcF without 0x100: Volume Control on IR or CEC off) Volume -/+ are greyed out with a 'Why?' dialog pointing to Settings > Remotes and Devices > Volume Control = Auto, and the phone's volume keys stay with the phone; unknown (no _iMC yet) counts as available. RemoteLogic: padPoint, classifySwipe, isTap, extrapolatePosition, progressFraction, formatTime, volumeKeyToRemote, filterApps."
+      "description": "Session ownership lives in the app-level RemoteSessionManager (modules.app_outside); RemoteViewModel is a facade over it with the same public API. RemoteViewModel: connectRemote with saved credentials (20 s timeout), then connectNowPlaying in parallel when AirPlay credentials exist; RemoteStatus Connecting/Connected/NotPaired/Failed(CoreError) with Reconnect; power/keyboard/volumeControl/nowPlaying flows; artwork via artwork(600) decoded to ImageBitmap per artworkId; ordered touch channel; debounced setText; command failures as snackbar events. Screen: now-playing card (artwork, title, artist/app, prev/play-pause/next, scrubber extrapolated with rate, seek on release) or a dismissible \"See what's playing\" nudge; Touchpad (touch slop -> DOWN/MOVE/UP in a 1000x1000 pad, or one arrow per swipe in ARROWS mode; tap -> SELECT) / D-pad toggle; buttons Back (MENU), Home (long-press HOLD), Play/Pause, Controls (CONTROL_CENTER), Volume -/+, Apps sheet (searchable grid, launch), Keyboard sheet (auto-opens when the TV focuses a field). Power toggle in the top bar. Haptics, volume keys and keep-screen-on follow settings. When the TV reports no volume control (_iMC _mcF without 0x100: Volume Control on IR or CEC off) Volume -/+ are greyed out with a 'Why?' dialog pointing to Settings > Remotes and Devices > Volume Control = Auto, and the phone's volume keys stay with the phone; unknown (no _iMC yet) counts as available. RemoteLogic: padPoint, classifySwipe, isTap, extrapolatePosition, progressFraction, formatTime, volumeKeyToRemote, filterApps."
+    },
+    "app_outside": {
+      "files": [
+        "app/src/main/java/com/fearmikey/hearthremote/remote/RemoteSessionManager.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/outside/RemoteSessionService.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/outside/OutsideLogic.kt",
+        "app/src/main/java/com/fearmikey/hearthremote/outside/LaunchIntents.kt",
+        "app/src/main/res/drawable/ic_notif_*.xml"
+      ],
+      "description": "RemoteSessionManager (AppContainer.sessions, main thread): owns the Companion RemoteControl + NowPlayingSource, status/nowPlayingStatus/power/keyboard/volumeControl/nowPlaying/artwork(Bitmap) flows, connect/reconnect/auto-retry, open/close/send/press/media/playPause. Visibility: remote screen onForeground/onBackground plus app visibility from ActivityLifecycleCallbacks (configuration changes ignored). Screen gone but app visible -> idle close after 15 s; app in the background with notificationRemote on, session alive and notifications enabled -> keptAlive + startForegroundService (RemoteSessionService), else idle close. RemoteViewModel delegates to it (same public API). RemoteSessionService: connectedDevice foreground service with a Notification.MediaStyle notification (channel 'remote', low importance, silent) and a framework MediaSession (metadata, playback state with a Disconnect custom action, session activity = remote screen); Previous/Play-Pause/Next/Disconnect via getService intents (action com.fearmikey.hearthremote.action.<OutsideAction>); VolumeProvider (relative) via setPlaybackToRemote while volumeKeys is on and volumeControl != false, else local playback. Stops on Disconnect (closes the session, suspended), when the app returns (keptAlive false; activity reuses the session), or by AutoStopPolicy (connection lost 5 s after the retry, TV asleep 2 min, nothing playing 15 min; 10 s tick). OutsideLogic: commandFor (play/pause explicit when state known), volumeDirectionToAction, outsideContent (title/artist/sub text/metadata/state), AutoStopPolicy (injected clock), intent action mapping. LaunchIntents: EXTRA_DEVICE_ID intent that MainActivity (onCreate + onNewIntent, singleTop) turns into the stack [home, remote:<id>] via BackStack.forLaunch (unknown/unpaired id -> home)."
     },
     "app_home_settings": {
       "files": [
@@ -169,7 +179,8 @@
     "AirPlay now playing (core/airplay, core/mrp) is verified only against tools/fakeatv/fake_airplay_mrp.py, not a real Apple TV; remote artwork URLs (artworkURL/artworkIdentifier templates) are not fetched (LAN only), only MRP artworkData.",
     "app: tested only against the in-app Demo Apple TV on the Android 17 emulator; the real HearthCore factories (companion, AirPlay, now playing, mergeRecords) were NotImplemented on the app branch, so real-TV pairing/remote/now playing show the \"not available\" error until the protocol branches merge.",
     "app: NsdManager discovery on a real network not exercised (the emulator has no Apple TV); fallbackMerge ids (\"deviceid\" or \"name:<instance>\") may differ from the core merge ids, saved devices then still match by host.",
-    "app: launcher icon is provisional; the owner picks the final icon from concepts."
+    "app: launcher icon is provisional; the owner picks the final icon from concepts.",
+    "Notification / lock-screen remote: verified only on the Android 17 emulator against pyatv's fake Companion device and tools/fakeatv/fake_airplay_mrp.py; not on a real Apple TV or phone. Without now playing the 15-minute idle stop can't tell whether something plays, so it stops after 15 minutes regardless. The lock-screen player's output chip says 'This phone'."
   ],
   "data_flow_pattern": "NsdManager (NsdDiscovery) -> ServiceRecord list -> HearthCore.mergeRecords (fallbackMerge while unimplemented) -> AppleTv list; combined with DeviceStore.devices (+ debug demo TV) in AppContainer.entries via buildDeviceList -> HomeScreen. Pairing: PairingViewModel -> backendFor(host).companionPairing/airPlayPairing -> PairingSession.begin/finish -> HapCredentials.serialize() -> DeviceStore. Remote: RemoteViewModel -> backendFor(host).connectRemote/connectNowPlaying with HapCredentials.parse -> StateFlows (connectionState, power, keyboard, nowPlaying) -> Compose; user input -> RemoteControl/NowPlayingSource suspend calls. Every core call is wrapped and classified with classifyError (never crashes, NotImplementedError -> friendly \"not available\").",
   "core_entry_points": {
@@ -190,6 +201,7 @@
     "keyboard": "ui/remote/RemoteSheets.kt KeyboardSheet, RemoteViewModel.setText/clearText",
     "volume_keys": "MainActivity.kt VolumeKeyBridge + onKeyDown/onKeyUp, RemoteScreen.kt",
     "volume_availability": "CompanionRemoteControl.handleEvent _iMC -> CompanionMessages.volumeFromMediaControlFlags -> RemoteControl.volumeControl; RemoteViewModel.volumeControl; RemoteScreen volumeUnavailable hint + dialog",
+    "notification_remote": "Settings.notificationRemote (default on) -> RemoteSessionManager.reevaluate on app background -> RemoteSessionService (MediaStyle notification + MediaSession + VolumeProvider) -> RemoteSessionManager.media/press -> RemoteControl; SettingsScreen switch + 'Notifications are off' row with Allow (rememberNotificationAccess in ui/setup/SetupGuide.kt); notification tap -> LaunchIntents.openRemote -> MainActivity -> AppRoot BackStack.forLaunch",
     "haptics_keep_screen_on": "ui/remote/RemoteScreen.kt",
     "settings_and_device_management": "ui/settings/SettingsScreen.kt, data/DeviceStore.kt",
     "theme": "ui/theme/Theme.kt, MainActivity.kt",

@@ -2,4 +2,7 @@
     <string name="app_name">Hearth Remote</string>
     <!-- Shown on the Apple TV under Remotes and Devices. %1$s: phone model -->
     <string name="client_name">Hearth Remote (%1$s)</string>
+    <!-- Notification channel for the remote in the notification / lock screen. -->
+    <string name="channel_remote">Remote</string>
+    <string name="channel_remote_desc">Controls for the connected Apple TV while you\'re outside the app</string>
 </resources>

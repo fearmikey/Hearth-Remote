@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
@@ -25,8 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fearmikey.hearthremote.appContainer
 import com.fearmikey.hearthremote.pairing.PairingViewModel
 import com.fearmikey.hearthremote.remote.RemoteViewModel
 import com.fearmikey.hearthremote.ui.home.HomeScreen
@@ -49,6 +52,14 @@ object BackStack {
     fun pop(stack: List<String>): List<String> = if (stack.size > 1) stack.dropLast(1) else stack
     /** Replaces the top (pairing done -> remote), so Back from the remote goes home. */
     fun replaceTop(stack: List<String>, route: String): List<String> = stack.dropLast(1) + route
+
+    /**
+     * Stack for an intent that asks for the remote of [deviceId] (notification tap, tile, widget,
+     * shortcut): home with that remote on top, so Back goes home. An unknown, forgotten or unpaired
+     * id opens just home.
+     */
+    fun forLaunch(deviceId: String, isPaired: (String) -> Boolean): List<String> =
+        if (isPaired(deviceId)) listOf(Routes.HOME, Routes.REMOTE + deviceId) else listOf(Routes.HOME)
 }
 
 /**
@@ -57,7 +68,7 @@ object BackStack {
  * reset by their screens (they outlive them).
  */
 @Composable
-fun AppRoot() {
+fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
     var stack by rememberSaveable(stateSaver = listSaver(save = { it }, restore = { it })) { mutableStateOf(listOf(Routes.HOME)) }
     val holder = rememberSaveableStateHolder()
     val pairVm: PairingViewModel = viewModel()
@@ -77,6 +88,18 @@ fun AppRoot() {
     }
 
     BackHandler(enabled = stack.size > 1) { pop() }
+
+    // Opened for one TV (notification, tile, widget, shortcut): that remote on top of home.
+    val context = LocalContext.current
+    LaunchedEffect(launchDeviceId) {
+        val id = launchDeviceId ?: return@LaunchedEffect
+        val next = BackStack.forLaunch(id) { context.appContainer.store.get(it)?.paired == true }
+        if (next != stack) {
+            stack.forEachIndexed { i, route -> if (next.getOrNull(i) != route) holder.removeState("$i:$route") }
+            stack = next
+        }
+        onLaunchHandled()
+    }
 
     val top = stack.last()
     val depth = stack.size
@@ -117,7 +140,9 @@ fun AppRoot() {
                             }
                             route.startsWith(Routes.REMOTE) -> {
                                 val id = route.removePrefix(Routes.REMOTE)
-                                ResetOnLeave(activity) { remoteVm.close() }
+                                // Leaving the remote closes its session; the activity going away doesn't
+                                // (the session manager closes it later, or the notification keeps it).
+                                ResetOnLeave(activity) { if (activity?.isFinishing != true && activity?.isDestroyed != true) remoteVm.close() }
                                 RemoteScreen(
                                     vm = remoteVm,
                                     deviceId = id,

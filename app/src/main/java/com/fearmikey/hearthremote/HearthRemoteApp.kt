@@ -3,6 +3,7 @@ package com.fearmikey.hearthremote
 import android.app.Application
 import android.os.Build
 import com.fearmikey.hearthremote.data.DeviceStore
+import com.fearmikey.hearthremote.remote.RemoteSessionManager
 import com.fearmikey.hearthremote.tv.NsdDiscovery
 import com.fearmikey.hearthremote.tv.Simulators
 import com.fearmikey.hearthremote.tv.TvEntry
@@ -20,6 +21,9 @@ class AppContainer(private val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val store = DeviceStore(app)
     val discovery = NsdDiscovery(app)
+
+    /** The remote session; outlives the activity while the notification service holds it. */
+    val sessions = RemoteSessionManager(app, this)
 
     /** Home list: saved devices matched with what discovery sees, plus the debug demo TV. */
     val entries: StateFlow<List<TvEntry>> =
@@ -46,6 +50,7 @@ class HearthRemoteApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        registerActivityLifecycleCallbacks(container.sessions.activityCallbacks)
         // Debug builds: send the AirPlay/now-playing protocol trace to logcat (tag HearthNP) for field testing.
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             com.fearmikey.hearthremote.core.airplay.NowPlayingLog.sink = { android.util.Log.d("HearthNP", it) }

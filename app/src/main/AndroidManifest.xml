@@ -9,6 +9,20 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Haptic feedback on remote button presses (setting). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!--
+        Remote in the notification / lock screen (setting): a connectedDevice foreground service keeps
+        the TV session while the app is in the background. Notifications are a runtime permission on
+        Android 13+; without it the session closes after the usual grace period.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!--
+        Android 14+ only starts a connectedDevice service for apps holding one of a few connectivity
+        permissions; this is the one closest to what the app does (mDNS on the Wi-Fi). Normal
+        permission, granted at install; the app doesn't take a multicast lock.
+    -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".HearthRemoteApp"
@@ -39,6 +53,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".outside.RemoteSessionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 
 </manifest>

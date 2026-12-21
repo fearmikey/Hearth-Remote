@@ -1,6 +1,7 @@
 package com.fearmikey.hearthremote
 
 import android.app.UiModeManager
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -16,10 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.fearmikey.hearthremote.data.ThemeMode
+import com.fearmikey.hearthremote.outside.LaunchIntents
 import com.fearmikey.hearthremote.remote.volumeKeyToRemote
 import com.fearmikey.hearthremote.ui.AppRoot
 import com.fearmikey.hearthremote.ui.theme.HearthRemoteTheme
 import com.fearmikey.hearthremote.ui.theme.isDark
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Hardware volume keys while the remote screen is open: the screen sets [handler] (only when the
@@ -31,11 +34,16 @@ object VolumeKeyBridge {
 }
 
 class MainActivity : ComponentActivity() {
+    /** Remote screen asked for by the launching intent (notification, tile, widget, shortcut). */
+    private val launchDeviceId = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Must run before super.onCreate: swaps Theme.HearthRemote.Starting for the app theme.
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A recreated activity already shows what the intent asked for.
+        if (savedInstanceState == null) launchDeviceId.value = LaunchIntents.deviceIdOf(intent)
         setContent {
             val settings by appContainer.store.settings.collectAsState()
             val dark = settings.themeMode.isDark()
@@ -50,9 +58,17 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             HearthRemoteTheme(darkTheme = dark, dynamicColor = settings.dynamicColor, pureBlack = settings.pureBlack) {
-                AppRoot()
+                val launchId by launchDeviceId.collectAsState()
+                AppRoot(launchDeviceId = launchId, onLaunchHandled = { launchDeviceId.value = null })
             }
         }
+    }
+
+    // launchMode singleTop: a tap on the notification while the app is open arrives here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        LaunchIntents.deviceIdOf(intent)?.let { launchDeviceId.value = it }
     }
 
     // Consume both down and up so the phone's own volume panel never shows.

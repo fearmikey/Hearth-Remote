@@ -174,4 +174,18 @@
     <string name="settings_about_license">Free software under the GNU GPL v3.0 or later.</string>
     <string name="settings_about_not_affiliated">Not affiliated with or endorsed by Apple. Apple TV is a trademark of Apple Inc.</string>
     <string name="settings_about_source">Source code on GitHub</string>
+    <!-- Notification, tile, widget -->
+    <string name="settings_notification_remote">Remote in notification</string>
+    <string name="settings_notification_remote_desc">Play/pause, skip and TV volume from the notification and lock screen while a TV is connected</string>
+    <string name="settings_notification_remote_blocked">Notifications are off for Hearth Remote, so the remote closes when you leave the app.</string>
+    <string name="settings_notification_remote_allow">Allow</string>
+    <string name="notif_connected">Connected</string>
+    <string name="notif_connecting">Connecting…</string>
+    <string name="notif_asleep">Asleep</string>
+    <string name="notif_disconnected">Disconnected</string>
+    <string name="notif_previous">Previous</string>
+    <string name="notif_play_pause">Play/Pause</string>
+    <string name="notif_pause">Pause</string>
+    <string name="notif_next">Next</string>
+    <string name="notif_disconnect">Disconnect</string>
 </resources>

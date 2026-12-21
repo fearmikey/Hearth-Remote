@@ -19,7 +19,7 @@ class DataCodecTest {
     fun settingsRoundTrip() {
         val s = AppSettings(
             themeMode = ThemeMode.DARK, dynamicColor = false, pureBlack = true, haptics = false,
-            volumeKeys = false, keepScreenOn = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
+            volumeKeys = false, keepScreenOn = false, notificationRemote = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
             setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, showDemoDevice = false,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
@@ -40,6 +40,7 @@ class DataCodecTest {
         val d = AppSettings()
         assertEquals(ThemeMode.SYSTEM, d.themeMode)
         assertTrue(d.haptics && d.volumeKeys && d.keepScreenOn)
+        assertTrue(d.notificationRemote)
         assertTrue(d.dynamicColor)
         assertFalse(d.pureBlack)
         assertEquals(SwipeMode.TOUCH, d.swipeMode)
