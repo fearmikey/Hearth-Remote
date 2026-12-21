@@ -99,6 +99,8 @@
     <string name="remote_volume_help_ok">Got it</string>
     <string name="remote_switch_tv">Switch TV</string>
     <string name="remote_switch_current">Current TV</string>
+    <string name="remote_volume_level">TV volume</string>
+    <string name="remote_volume_percent">%1$d%%</string>
 
     <!-- Now playing -->
     <string name="np_nothing">Nothing playing</string>

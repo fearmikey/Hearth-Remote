@@ -73,6 +73,17 @@ interface RemoteControl : Closeable {
      */
     val volumeControl: StateFlow<Boolean?>
 
+    /**
+     * The TV's volume level, 0..1, when it reports one. Refreshed with GetVolume whenever an `_iMC`
+     * event says volume control is available (the TV sends one after each volume change) and after a
+     * volume key press. Null while unknown, when volume control isn't available, or when the TV
+     * doesn't answer GetVolume (not every setup may), so the app can fall back silently.
+     */
+    val volumeLevel: StateFlow<Float?>
+
+    /** Sets the TV's volume to [level] (0..1, clamped). The resulting level arrives in [volumeLevel]. */
+    suspend fun setVolume(level: Float)
+
     suspend fun press(key: RemoteKey, type: PressType = PressType.TAP)
     suspend fun media(command: MediaCommand)
 

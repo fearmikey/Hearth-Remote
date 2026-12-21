@@ -9,7 +9,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import com.fearmikey.hearthremote.remote.volumePercent
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.fearmikey.hearthremote.remote.SwitchAction
@@ -143,6 +153,7 @@ fun RemoteScreen(
     val apps by vm.apps.collectAsState()
     val connected = status == RemoteStatus.Connected
     val volumeControl by vm.volumeControl.collectAsState()
+    val volumeLevel by vm.volumeLevel.collectAsState()
     // Unknown (null) counts as available: only a TV that said "no volume" greys the buttons out.
     val volumeUnavailable = connected && volumeControl == false
     val volumeEnabled = connected && !volumeUnavailable
@@ -344,6 +355,11 @@ fun RemoteScreen(
                 RemoteButton(Icons.Default.Apps, stringResource(R.string.remote_apps), { buzz(); vm.loadApps(); showApps = true }, enabled = connected)
                 RemoteButton(Icons.Default.Keyboard, stringResource(R.string.remote_keyboard), { buzz(); keyboardAuto = false; showKeyboard = true }, enabled = connected)
             }
+            // The TV reports its level: a slim slider under the buttons (−/+ still step it).
+            val level = volumeLevel
+            if (volumeEnabled && level != null) {
+                VolumeSlider(level = level, onDrag = vm::dragVolume, onRelease = vm::releaseVolume)
+            }
             if (volumeUnavailable) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -385,6 +401,39 @@ fun RemoteScreen(
             onText = vm::setText,
             onClear = vm::clearText,
             onDismiss = { showKeyboard = false; keyboardAuto = false },
+        )
+    }
+}
+
+/** TV volume slider with the level in percent; only shown while the TV reports its level. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VolumeSlider(level: Float, onDrag: (Float) -> Unit, onRelease: () -> Unit) {
+    val label = stringResource(R.string.remote_volume_level)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.AutoMirrored.Filled.VolumeUp, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        val interaction = remember { MutableInteractionSource() }
+        val state = remember { SliderState(value = level) }
+        SideEffect { if (state.value != level) state.value = level }
+        // Slim: a thin track and a short handle, so the row stays compact under the buttons.
+        Slider(
+            state = state,
+            onValueChange = onDrag,
+            onValueChangeFinished = onRelease,
+            interactionSource = interaction,
+            thumb = { SliderDefaults.Thumb(interactionSource = interaction, thumbSize = DpSize(4.dp, 24.dp)) },
+            track = {
+                SliderDefaults.Track(sliderState = it, modifier = Modifier.height(6.dp), drawStopIndicator = null, thumbTrackGapSize = 4.dp)
+            },
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = label },
+        )
+        Text(
+            stringResource(R.string.remote_volume_percent, volumePercent(level)),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.widthIn(min = 40.dp),
         )
     }
 }

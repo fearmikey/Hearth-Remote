@@ -2,6 +2,7 @@ package com.fearmikey.hearthremote.remote
 
 import android.app.Application
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
@@ -40,6 +41,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -48,6 +51,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface RemoteStatus {
     data object Connecting : RemoteStatus
@@ -95,6 +99,21 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     /** False when the connected TV can't change the volume (see RemoteControl.volumeControl). */
     val volumeControl: StateFlow<Boolean?> = remote.flatMapLatest { it?.volumeControl ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** The level the TV reports (RemoteControl.volumeLevel), null when it doesn't. */
+    private val reportedVolume: StateFlow<Float?> = remote.flatMapLatest { it?.volumeLevel ?: flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Slider position while dragging and until the TV reports the picked level (optimistic UI). */
+    private val volumeOptimistic = MutableStateFlow<Float?>(null)
+    /**
+     * Volume slider level 0..1: the TV's reported level, or the optimistic one while dragging and
+     * settling. Null when the TV doesn't report a level: no slider, the remote looks as before.
+     */
+    val volumeLevel: StateFlow<Float?> = combine(reportedVolume, volumeOptimistic, ::shownVolume)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val volumeThrottle = VolumeSendThrottle()
+    /** SetVolume requests go out one at a time; a newer level replaces one still waiting. */
+    private val volumeSends = Channel<Float>(Channel.CONFLATED)
+    private var volumeSettleJob: Job? = null
     val nowPlaying: StateFlow<NowPlaying?> = source.flatMapLatest { it?.nowPlaying ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -140,6 +159,18 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                     if (t is CancellationException) throw t
                     if (!reported) _errors.tryEmit(classifyError(t))
                     reported = true
+                }
+            }
+        }
+        // Volume slider levels, in order; failures stay quiet (the slider settles to the TV's level).
+        viewModelScope.launch {
+            for (level in volumeSends) {
+                val r = remote.value ?: continue
+                try {
+                    r.setVolume(level)
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    android.util.Log.w("HearthRemote", "set volume failed", t)
                 }
             }
         }
@@ -339,6 +370,24 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         touches.trySend(event)
     }
 
+    /** The volume slider moved: show it at once, send throttled levels while the finger drags. */
+    fun dragVolume(level: Float) {
+        volumeSettleJob?.cancel()
+        volumeOptimistic.value = level
+        volumeThrottle.onDrag(level, SystemClock.uptimeMillis())?.let { volumeSends.trySend(it) }
+    }
+
+    /** Finger up: send the final level and keep showing it until the TV reports it (or a timeout). */
+    fun releaseVolume() {
+        val level = volumeOptimistic.value ?: return
+        volumeThrottle.onRelease(level, SystemClock.uptimeMillis())?.let { volumeSends.trySend(it) }
+        volumeSettleJob?.cancel()
+        volumeSettleJob = viewModelScope.launch {
+            withTimeoutOrNull(VOLUME_SETTLE_MS) { reportedVolume.first { it != null && volumeSettled(it, level) } }
+            volumeOptimistic.value = null
+        }
+    }
+
     fun togglePower() = send { if (power.value == PowerState.ON) it.turnOff() else it.turnOn() }
 
     fun loadApps(force: Boolean = false) {
@@ -401,6 +450,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         source.value = null
         _artwork.value = null
         _apps.value = AppsState.Idle
+        volumeSettleJob?.cancel()
+        volumeOptimistic.value = null
         _npStatus.value = NowPlayingStatus.Unpaired
         _status.value = RemoteStatus.Connecting
         if (!keepId) deviceId = null
@@ -418,5 +469,6 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         const val IDLE_CLOSE_MS = 15_000L
         const val AUTO_RETRY_DELAY_MS = 1_000L
         const val MAX_AUTO_RETRIES = 1
+        const val VOLUME_SETTLE_MS = 2_000L
     }
 }

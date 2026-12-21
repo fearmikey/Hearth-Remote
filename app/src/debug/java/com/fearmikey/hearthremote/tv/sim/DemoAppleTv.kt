@@ -147,12 +147,24 @@ class DemoAppleTv : TvBackend {
         return DemoRemote()
     }
 
+    /** Demo TV volume (0..1); lives with the demo TV, so it survives reconnects. Volume keys step it by 5 %. */
+    private val demoVolume = MutableStateFlow(0.3f)
+    private val volumeStep = 0.05f
+
     private inner class DemoRemote : RemoteControl {
         private val state = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
         override val connectionState: StateFlow<ConnectionState> = state.asStateFlow()
         override val power: StateFlow<PowerState> = _power.asStateFlow()
         override val keyboard: StateFlow<KeyboardState> = _keyboard.asStateFlow()
         override val volumeControl: StateFlow<Boolean?> = MutableStateFlow(true).asStateFlow()
+        override val volumeLevel: StateFlow<Float?> = demoVolume.asStateFlow()
+
+        override suspend fun setVolume(level: Float) {
+            requireOpen()
+            delay(80)
+            demoVolume.value = level.coerceIn(0f, 1f)
+            log("set volume ${"%.2f".format(java.util.Locale.US, demoVolume.value)}")
+        }
 
         private fun requireOpen() {
             if (state.value != ConnectionState.Connected) throw java.io.IOException("not connected")
@@ -165,6 +177,8 @@ class DemoAppleTv : TvBackend {
                 RemoteKey.PLAY_PAUSE -> setPlaying(_nowPlaying.value?.state != PlaybackState.PLAYING)
                 RemoteKey.MENU -> if (_keyboard.value.focused) _keyboard.value = KeyboardState()
                 RemoteKey.HOME -> if (type == PressType.HOLD) log("home hold: app switcher")
+                RemoteKey.VOLUME_UP -> demoVolume.value = (demoVolume.value + volumeStep).coerceAtMost(1f)
+                RemoteKey.VOLUME_DOWN -> demoVolume.value = (demoVolume.value - volumeStep).coerceAtLeast(0f)
                 else -> Unit
             }
         }
