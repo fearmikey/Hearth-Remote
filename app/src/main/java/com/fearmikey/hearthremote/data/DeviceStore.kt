@@ -58,6 +58,7 @@ class DeviceStore(context: Context) {
                 when (v) {
                     is Boolean -> putBoolean(k, v)
                     is String -> putString(k, v)
+                    is Int -> putInt(k, v)
                 }
             }
         }

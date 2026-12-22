@@ -16,7 +16,8 @@
 # command line. Agents never read this file.
 #
 # Overrides (for testing): REPO_URL, DIST_DIR, RELEASE_ENV, EXPECTED_CERT, KEEP_WORK=1,
-# JAVA_HOME, ANDROID_HOME.
+# JAVA_HOME, ANDROID_HOME, SKIP_WHATSNEW_CHECK=1 (only for tags older than the What's new guard,
+# e.g. rebuilding v0.1.0).
 set -euo pipefail
 
 die()  { echo "error: $*" >&2; exit 1; }
@@ -84,6 +85,13 @@ git -c advice.detachedHead=false checkout --quiet "refs/tags/$TAG" \
 COMMIT=$(git rev-parse HEAD)
 grep -q "versionName = \"$VERSION\"" app/build.gradle.kts \
   || die "app/build.gradle.kts at $TAG does not have versionName \"$VERSION\""
+# Every release ships a reviewed "What's new" entry (or is listed as silent).
+if [[ ${SKIP_WHATSNEW_CHECK:-0} == 1 ]]; then
+  warn "SKIP_WHATSNEW_CHECK=1: not checking the What's new entry"
+else
+  bash "$ROOT/scripts/check-whatsnew.sh" "$VERSION" "$WORK/src" \
+    || die "$TAG has no complete What's new entry for $VERSION (see above); fix it in a new version, never move the tag"
+fi
 
 # The F-Droid recipe deletes gradle/gradle-daemon-jvm.properties and builds with the system JDK;
 # here Gradle uses JAVA_HOME (Android Studio's JBR) instead, which gives the same output.

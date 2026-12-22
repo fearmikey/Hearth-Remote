@@ -2,9 +2,12 @@
 
 All notable changes to Hearth Remote are documented here.
 
+Conventions: every bullet under Added and Changed starts with a short bold title, `- **Title In Title Case:** what changed, in user words.` The first sentence should stand on its own: `scripts/whatsnew_from_changelog.py` turns the titles and first sentences into the in-app "What's new" popup at release time (at most 6, Added first). Add `<!-- whatsnew: skip -->` to a bullet to keep it out of the popup, or `<!-- whatsnew: headline -->` to always include it (also from Fixed). Fixed bullets may stay plain.
+
 ## [Unreleased]
 
 ### Added
+- **What's New Popup:** The first time you open the app after an update, a short "What's new" popup lists the highlights of the new version (once, over the home screen; never on a fresh install). Settings › About › What's new shows it again.
 - **Favorite Apps:** Pin up to six apps to the remote screen: long-press an app in the Apps list and choose "Pin to remote". One tap opens them; long-press a tile to unpin. Pins are kept per Apple TV.
 - **App Icons (Optional):** Real app icons in the Apps list and the pinned row (Settings › Apps › Show app icons, off by default). Icons are looked up on Apple's App Store servers, which see your IP address and the apps being looked up; with the setting off the app shows letter tiles and nothing leaves your network.
 - **Icons for Apple TV Apps:** Apple's built-in apps (TV, Music, Photos, Settings, Search, App Store, Arcade, Computers, Movies, TV Shows, Podcasts, Fitness, FaceTime, Sing, Apple Events) now get their own Hearth-designed icons in the Apps list and the pinned row instead of letter tiles. They are part of the app, so they show even with "Show app icons" off and are never looked up online.
@@ -12,7 +15,7 @@ All notable changes to Hearth Remote are documented here.
 - **Volume Slider:** When the Apple TV reports a real volume level, the remote shows a slim volume slider with the level in percent under the buttons. Drag it and the app presses Volume −/+ for you until the TV reaches the level you picked; the percentage shows the TV's real level. The app decides up front whether a TV gets the slider, so it never shows up and then disappears: with the "Show what's playing" link paired, the Apple TV says whether its volume is a real level (most AirPlay speakers and TVs) or only steps (TVs controlled over HDMI-CEC, which report a level that never changes). Without that link the slider appears only once the level is seen to follow a Volume −/+ press, and the app remembers it for that TV. TVs that only take steps keep the plain −/+ buttons.
 
 ### Changed
-- On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
+- **Clearer Volume Buttons:** On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
 
 ## [0.1.0] - 2026-12-20
 

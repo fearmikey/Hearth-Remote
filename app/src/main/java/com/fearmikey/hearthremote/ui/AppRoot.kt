@@ -34,6 +34,7 @@ import com.fearmikey.hearthremote.ui.home.HomeScreen
 import com.fearmikey.hearthremote.ui.pairing.PairingScreen
 import com.fearmikey.hearthremote.ui.remote.RemoteScreen
 import com.fearmikey.hearthremote.ui.settings.SettingsScreen
+import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewHost
 
 /** Routes of the tiny back stack: "home", "settings", "pair:<id>", "pairnp:<id>", "remote:<id>". */
 private object Routes {
@@ -144,6 +145,8 @@ fun AppRoot() {
             }
         }
     }
+    // "What's new" after an update: over the home screen only, once.
+    WhatsNewHost(onHome = top == Routes.HOME)
 }
 
 /** Runs [onLeave] when the screen leaves composition for real (not on an activity recreation). */
