@@ -146,8 +146,9 @@ class AppIconRepository(
     /** Already loaded icon, for the first frame (avoids a letter-tile flash on recomposition). */
     fun cached(bundleId: String): ImageBitmap? = if (enabled()) memory[bundleId] else null
 
+    /** Apple's built-in apps have local tiles ([BuiltInApps]) and are never looked up. */
     suspend fun icon(bundleId: String): ImageBitmap? {
-        if (!enabled() || bundleId.isBlank()) return null
+        if (!enabled() || bundleId.isBlank() || BuiltInApps.byBundleId(bundleId) != null) return null
         memory[bundleId]?.let { return it }
         if (bundleId in misses) return null
         val job = inflight.computeIfAbsent(bundleId) { id ->

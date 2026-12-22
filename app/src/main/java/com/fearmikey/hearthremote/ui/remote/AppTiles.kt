@@ -48,16 +48,23 @@ import androidx.compose.ui.unit.min
 import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.appContainer
 import com.fearmikey.hearthremote.apps.AppIcons
+import com.fearmikey.hearthremote.apps.BuiltInApps
 import com.fearmikey.hearthremote.data.FavoriteApp
 import com.fearmikey.hearthremote.data.Favorites
 
 /**
- * Square app tile. With Settings → Show app icons on, the App Store icon (loaded on first show,
+ * Square app tile. Apple's built-in apps always get Hearth's own local tile ([BuiltInAppIcon], no
+ * network). Other apps: with Settings → Show app icons on, the App Store icon (loaded on first show,
  * cached on disk); otherwise, while loading or when there is none, the first letter or digit of the
  * app's name on the primary container color.
  */
 @Composable
 fun AppIcon(bundleId: String, name: String, size: Dp, modifier: Modifier = Modifier) {
+    val builtIn = remember(bundleId, name) { BuiltInApps.find(bundleId, name) }
+    if (builtIn != null) {
+        BuiltInAppIcon(builtIn, size, modifier)
+        return
+    }
     val icon = rememberAppIcon(bundleId)
     if (icon != null) {
         // Square (iOS) icons fill the tile; landscape tvOS icons are fitted on a neutral tile instead of cropped.

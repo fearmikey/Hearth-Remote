@@ -7,6 +7,7 @@ All notable changes to Hearth Remote are documented here.
 ### Added
 - Pin up to six favorite apps to the remote screen: long-press an app in the Apps list and choose "Pin to remote". The pinned apps appear as a row of tiles above the touchpad, one tap opens them; long-press a tile to unpin. Pins are kept per Apple TV.
 - Optional real app icons in the Apps list and the pinned row (Settings → Apps → Show app icons, off by default). Icons are looked up on Apple's App Store servers (itunes.apple.com), which see your IP address and the apps being looked up; with the setting off the app shows letter tiles and nothing leaves your network. Turning it off deletes the downloaded icons.
+- **Icons for Apple TV Apps:** Apple's built-in apps (TV, Music, Photos, Settings, Search, App Store, Arcade, Computers, Movies, TV Shows, Podcasts, Fitness, FaceTime, Sing, Apple Events) now get their own Hearth-designed icons in the Apps list and the pinned row instead of letter tiles. They are part of the app, so they show even with "Show app icons" off and are never looked up online.
 
 ### Changed
 - On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
