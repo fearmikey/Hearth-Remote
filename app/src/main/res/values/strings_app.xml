@@ -97,6 +97,10 @@
     <string name="remote_volume_help_title">Volume isn’t available</string>
     <string name="remote_volume_help_body">This Apple TV says it can’t change the volume itself, so it ignores volume buttons from phones. That happens when the volume is controlled by infrared: the Siri Remote sends infrared straight to your TV or sound bar, and a phone can’t.\n\nIf your TV or sound bar supports HDMI-CEC (often called Anynet+, Bravia Sync, SimpLink or similar), turn CEC on there, then on the Apple TV open Settings › Remotes and Devices and set Volume Control to Auto. Older TVs and sound bars without CEC can only be controlled with the Siri Remote.\n\nYour phone’s volume keys control the phone while volume isn’t available.</string>
     <string name="remote_volume_help_ok">Got it</string>
+    <string name="remote_switch_tv">Switch TV</string>
+    <string name="remote_switch_current">Current TV</string>
+    <string name="remote_volume_level">TV volume</string>
+    <string name="remote_volume_percent">%1$d%%</string>
 
     <!-- Now playing -->
     <string name="np_nothing">Nothing playing</string>
@@ -119,6 +123,21 @@
     <string name="keyboard_focused">Typing goes to the text field on the TV</string>
     <string name="keyboard_not_focused">No text field is selected on the TV</string>
     <string name="keyboard_placeholder">Type here</string>
+    <string name="apps_pin">Pin to remote</string>
+    <string name="apps_unpin">Unpin from remote</string>
+    <string name="apps_pinned">Pinned to remote</string>
+    <string name="apps_pin_hint">Long-press an app to pin it to the remote</string>
+    <string name="apps_pin_hint_close">Close hint</string>
+    <string name="apps_pin_full_title">The remote row is full</string>
+    <plurals name="apps_pin_full_text">
+        <item quantity="one">You can pin up to %1$d app. Pick the one to replace with %2$s.</item>
+        <item quantity="other">You can pin up to %1$d apps. Pick one to replace with %2$s.</item>
+    </plurals>
+    <string name="favorites_row">Pinned apps</string>
+    <string name="favorites_open">Open %1$s</string>
+    <string name="settings_apps">Apps</string>
+    <string name="settings_app_icons">Show app icons</string>
+    <string name="settings_app_icons_desc">Looks up the icons on Apple\'s App Store servers (itunes.apple.com). Apple sees your IP address and which apps are being looked up. Off: letter tiles, and nothing leaves your network. Apple\'s own apps (TV, Music, Settings…) always have built-in icons.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

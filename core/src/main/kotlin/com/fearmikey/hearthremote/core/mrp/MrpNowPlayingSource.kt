@@ -7,6 +7,7 @@ import com.fearmikey.hearthremote.core.airplay.NowPlayingLog
 import com.fearmikey.hearthremote.core.api.ConnectionState
 import com.fearmikey.hearthremote.core.api.NowPlaying
 import com.fearmikey.hearthremote.core.api.NowPlayingSource
+import com.fearmikey.hearthremote.core.api.VolumeCapabilities
 import com.fearmikey.hearthremote.core.hap.HapCredentials
 import com.fearmikey.hearthremote.core.hap.PairingException
 import kotlinx.coroutines.CompletableDeferred
@@ -52,6 +53,13 @@ class MrpNowPlayingSource private constructor(
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     override val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
 
+    private val _volumeCapabilities = MutableStateFlow<VolumeCapabilities?>(null)
+    override val volumeCapabilities: StateFlow<VolumeCapabilities?> = _volumeCapabilities.asStateFlow()
+
+    /** The TV's output-device id (DEVICE_INFO reply), to pick its volume capabilities from others'. */
+    @Volatile private var deviceUid: String? = null
+    private val volumeCapabilitiesLogged = AtomicBoolean(false)
+
     private suspend fun start() {
         try {
             session.connect()
@@ -67,6 +75,7 @@ class MrpNowPlayingSource private constructor(
             Mrp.deviceInfo(clientName, String(credentials.clientId), "18G82", id)
         }
         NowPlayingLog.d("MRP: device info reply type ${info.type}")
+        deviceUid = deviceUidFromDeviceInfo(info.inner(Mrp.EXT_DEVICE_INFO))
         // Socket writes must never run on the caller's thread (Android main thread throws NetworkOnMainThreadException).
         withContext(Dispatchers.IO) { send(Mrp.setConnectionState()) }
         sendAndReceive { id -> Mrp.clientUpdatesConfig(id) }
@@ -97,9 +106,22 @@ class MrpNowPlayingSource private constructor(
             waiter.complete(msg)
             return
         }
+        if (msg.type == Mrp.VOLUME_CONTROL_AVAILABILITY || msg.type == Mrp.VOLUME_CONTROL_CAPABILITIES_DID_CHANGE) {
+            onVolumeCapabilities(msg)
+            return
+        }
         synchronized(psm) {
             if (psm.handle(msg)) _nowPlaying.value = psm.snapshot()
         }
+    }
+
+    private fun onVolumeCapabilities(msg: MrpMessage) {
+        val caps = volumeCapabilitiesFrom(msg, deviceUid)
+        // Once per session, so a real TV's log shows what it announces (the slider depends on it).
+        if (volumeCapabilitiesLogged.compareAndSet(false, true) || (caps != null && caps != _volumeCapabilities.value)) {
+            NowPlayingLog.d("MRP: volume capabilities ${caps ?: "ignored"} (message type ${msg.type})")
+        }
+        if (caps != null) _volumeCapabilities.value = caps
     }
 
     private fun onLost(error: Throwable?) {

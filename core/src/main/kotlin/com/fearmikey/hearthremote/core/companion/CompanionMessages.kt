@@ -100,6 +100,20 @@ object CompanionMessages {
 
     fun mediaControl(command: MediaControlCommand): Map<String, Any?> = linkedMapOf("_mcc" to command.code)
 
+    /** `_mcc` GetVolume; the response carries `_c._vol` (0.0..1.0). */
+    fun getVolume(): Map<String, Any?> = mediaControl(MediaControlCommand.GET_VOLUME)
+
+    /** `_mcc` SetVolume with `_vol` 0.0..1.0 (clamped; NaN counts as 0). */
+    fun setVolume(level: Float): Map<String, Any?> =
+        linkedMapOf("_mcc" to MediaControlCommand.SET_VOLUME.code, "_vol" to (if (level.isNaN()) 0.0 else level.coerceIn(0f, 1f).toDouble()))
+
+    /** `_vol` from a GetVolume response's `_c`; null when missing, not a number or outside 0..1. */
+    fun volumeLevel(content: Map<*, *>?): Float? {
+        val v = (content?.get("_vol") as? Number)?.toDouble() ?: return null
+        if (v.isNaN() || v < 0.0 || v > 1.0) return null
+        return v.toFloat()
+    }
+
     fun touchStart(): Map<String, Any?> =
         linkedMapOf("_height" to TOUCHPAD_SIZE.toDouble(), "_tFl" to 0, "_width" to TOUCHPAD_SIZE.toDouble())
 

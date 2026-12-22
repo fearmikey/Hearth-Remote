@@ -5,6 +5,7 @@ import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteKey
 import com.fearmikey.hearthremote.core.api.TouchPhase
+import com.fearmikey.hearthremote.core.crypto.toHex
 import com.fearmikey.hearthremote.core.hap.Tlv8
 import com.fearmikey.hearthremote.core.hap.TlvTag
 import org.junit.Assert.assertEquals
@@ -78,6 +79,29 @@ class CompanionMessagesTest {
         assertEquals(false, CompanionMessages.volumeFromMediaControlFlags(mapOf("_mcF" to 0L)))
         assertEquals(null, CompanionMessages.volumeFromMediaControlFlags(emptyMap<String, Any>()))
         assertEquals(null, CompanionMessages.volumeFromMediaControlFlags(null))
+    }
+
+    @Test fun volumeMessagesMatchPyatv() {
+        assertEquals(mapOf("_mcc" to 5), CompanionMessages.getVolume())
+        assertEquals(mapOf("_mcc" to 6, "_vol" to 0.25), CompanionMessages.setVolume(0.25f))
+        // Golden bytes from pyatv opack.pack({"_mcc": 5}) and ({"_mcc": 6, "_vol": 0.25}).
+        assertEquals("e1445f6d63630d", Opack.encode(CompanionMessages.getVolume()).toHex())
+        assertEquals("e2445f6d63630e445f766f6c36000000000000d03f", Opack.encode(CompanionMessages.setVolume(0.25f)).toHex())
+        assertEquals(1.0, CompanionMessages.setVolume(1.7f)["_vol"])
+        assertEquals(0.0, CompanionMessages.setVolume(-0.2f)["_vol"])
+        assertEquals(0.0, CompanionMessages.setVolume(Float.NaN)["_vol"])
+    }
+
+    @Test fun volumeLevelFromGetVolumeResponse() {
+        assertEquals(0.1f, CompanionMessages.volumeLevel(mapOf("_vol" to 0.1))!!, 1e-6f)
+        assertEquals(0f, CompanionMessages.volumeLevel(mapOf("_vol" to 0L))!!, 0f)
+        assertEquals(1f, CompanionMessages.volumeLevel(mapOf("_vol" to 1L))!!, 0f)
+        assertNull(CompanionMessages.volumeLevel(null))
+        assertNull(CompanionMessages.volumeLevel(emptyMap<String, Any>()))
+        assertNull(CompanionMessages.volumeLevel(mapOf("_vol" to "loud")))
+        assertNull(CompanionMessages.volumeLevel(mapOf("_vol" to Double.NaN)))
+        assertNull(CompanionMessages.volumeLevel(mapOf("_vol" to 42.0))) // a 0..100 scale is not what pyatv sees
+        assertNull(CompanionMessages.volumeLevel(mapOf("_vol" to -0.5)))
     }
 
     @Test fun powerFromSystemStatus() {

@@ -16,6 +16,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +59,11 @@ class CompanionRemoteControl private constructor(
     private val powerState = MutableStateFlow(PowerState.UNKNOWN)
     private val keyboardState = MutableStateFlow(KeyboardState())
     private val volumeState = MutableStateFlow<Boolean?>(null)
+    private val volumeLevelState = MutableStateFlow<Float?>(null)
+    /** Counts `_iMC` events with the volume bit; [setVolume] treats the next one as its confirmation. */
+    private val volumeEvents = MutableStateFlow(0L)
+    /** GetVolume triggers, conflated: a burst of `_iMC` events costs one request. */
+    private val volumeRefresh = Channel<Unit>(Channel.CONFLATED)
     private val xid = AtomicLong(Random.nextLong(0, 0x10000))
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<Map<*, *>>>()
     private val subscribed = mutableListOf<String>()
@@ -69,10 +80,13 @@ class CompanionRemoteControl private constructor(
     override val power: StateFlow<PowerState> = powerState.asStateFlow()
     override val keyboard: StateFlow<KeyboardState> = keyboardState.asStateFlow()
     override val volumeControl: StateFlow<Boolean?> = volumeState.asStateFlow()
+    override val volumeLevel: StateFlow<Float?> = volumeLevelState.asStateFlow()
 
     companion object {
         const val REQUEST_TIMEOUT_MS = 5000L
         const val CLOSE_LINGER_MS = 1000L
+        /** Coalesces `_iMC` bursts (volume key repeat, slider drag) into one GetVolume. */
+        const val VOLUME_REFRESH_DEBOUNCE_MS = 100L
 
         /** Connects, pair-verifies with [credentials] and starts the remote session. */
         suspend fun connect(host: String, port: Int, credentials: HapCredentials, clientName: String): CompanionRemoteControl {
@@ -111,6 +125,7 @@ class CompanionRemoteControl private constructor(
         try {
             conn.setReadTimeout(0)
             scope.launch { readLoop() }
+            scope.launch { volumeRefreshLoop() }
             request(
                 "_systemInfo",
                 CompanionMessages.systemInfo(
@@ -163,6 +178,44 @@ class CompanionRemoteControl private constructor(
                 CompanionLog.d("press $key: ${step.command} ${if (step.down) "down" else "up"} acked at ${ms()} ms")
                 if (step.delayAfterMs > 0) delay(step.delayAfterMs)
             }
+        }
+        // The TV also sends _iMC after a volume change; refreshing here covers TVs that don't.
+        if (key == RemoteKey.VOLUME_UP || key == RemoteKey.VOLUME_DOWN) volumeRefresh.trySend(Unit)
+    }
+
+    /**
+     * SetVolume, done when the TV answers or when its next volume `_iMC` arrives, whichever is first
+     * (pyatv waits for the event, and a TV that applies the change may report it before replying).
+     * The new level then comes in through GetVolume.
+     */
+    override suspend fun setVolume(level: Float) {
+        val seen = volumeEvents.value
+        coroutineScope {
+            val reply = async { request("_mcc", CompanionMessages.setVolume(level)) }
+            val event = async { volumeEvents.first { it > seen } }
+            select<Unit> {
+                reply.onAwait { }
+                event.onAwait { }
+            }
+            coroutineContext.cancelChildren()
+        }
+        volumeRefresh.trySend(Unit)
+    }
+
+    /** One GetVolume per trigger; failures, garbage and missing `_vol` all mean "unknown" (null). */
+    private suspend fun volumeRefreshLoop() {
+        for (trigger in volumeRefresh) {
+            delay(VOLUME_REFRESH_DEBOUNCE_MS)
+            if (volumeState.value != true) continue
+            val level = try {
+                CompanionMessages.volumeLevel(request("_mcc", CompanionMessages.getVolume())["_c"] as? Map<*, *>)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CompanionLog.d("GetVolume failed: ${e.message}")
+                null
+            }
+            volumeLevelState.value = if (volumeState.value == true) level else null
         }
     }
 
@@ -347,6 +400,12 @@ class CompanionRemoteControl private constructor(
             "_iMC" -> CompanionMessages.volumeFromMediaControlFlags(content)?.let {
                 if (volumeState.value != it) CompanionLog.d("volume control ${if (it) "available" else "not available"} (_mcF=${content?.get("_mcF")})")
                 volumeState.value = it
+                if (it) {
+                    volumeEvents.value++
+                    volumeRefresh.trySend(Unit)
+                } else {
+                    volumeLevelState.value = null
+                }
             }
             "_tiStarted" -> applyTextInput(content)
             "_tiStopped" -> keyboardState.value = KeyboardState(focused = false)

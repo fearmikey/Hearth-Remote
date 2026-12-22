@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.hearthremote.pairing.PairingViewModel
 import com.fearmikey.hearthremote.remote.RemoteViewModel
+import com.fearmikey.hearthremote.remote.SwitchAction
 import com.fearmikey.hearthremote.ui.home.HomeScreen
 import com.fearmikey.hearthremote.ui.pairing.PairingScreen
 import com.fearmikey.hearthremote.ui.remote.RemoteScreen
@@ -118,7 +119,9 @@ fun AppRoot() {
                             }
                             route.startsWith(Routes.REMOTE) -> {
                                 val id = route.removePrefix(Routes.REMOTE)
-                                ResetOnLeave(activity) { remoteVm.close() }
+                                // A TV switch replaces this route while the new TV's session is already open: only
+                                // close the session that still belongs to this screen.
+                                ResetOnLeave(activity) { if (remoteVm.deviceId == null || remoteVm.deviceId == id) remoteVm.close() }
                                 RemoteScreen(
                                     vm = remoteVm,
                                     deviceId = id,
@@ -126,6 +129,14 @@ fun AppRoot() {
                                     onPair = { replaceTop(Routes.PAIR + id) },
                                     onPairNowPlaying = { push(Routes.PAIR_NOW_PLAYING + id) },
                                     onSettings = { push(Routes.SETTINGS) },
+                                    // Quick TV switch: replace this remote, so Back still goes home.
+                                    onSwitch = { action ->
+                                        when (action) {
+                                            is SwitchAction.OpenRemote -> replaceTop(Routes.REMOTE + action.id)
+                                            is SwitchAction.Pair -> replaceTop(Routes.PAIR + action.id)
+                                            SwitchAction.Stay -> Unit
+                                        }
+                                    },
                                 )
                             }
                         }

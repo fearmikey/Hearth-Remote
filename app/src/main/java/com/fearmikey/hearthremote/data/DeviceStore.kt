@@ -2,6 +2,7 @@ package com.fearmikey.hearthremote.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.fearmikey.hearthremote.remote.VolumeMark
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,8 +37,17 @@ class DeviceStore(context: Context) {
 
     /** Removes the device and both credential sets. */
     fun forget(id: String) {
-        prefs.edit { remove(DeviceCodec.key(id)) }
+        prefs.edit { remove(DeviceCodec.key(id)); remove(volumeMarkKey(id)) }
         _devices.update { list -> list.filterNot { it.id == id } }
+        setFavorites(id, emptyList())
+    }
+
+    /** What is known about this TV's reported volume level (decides whether the slider shows). */
+    fun volumeMark(id: String): VolumeMark = decodeVolumeMark(prefs.getString(volumeMarkKey(id), null))
+
+    fun setVolumeMark(id: String, mark: VolumeMark) {
+        val value = encodeVolumeMark(mark)
+        prefs.edit { if (value != null) putString(volumeMarkKey(id), value) else remove(volumeMarkKey(id)) }
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -53,4 +63,27 @@ class DeviceStore(context: Context) {
             }
         }
     }
+
+    private val _favorites = MutableStateFlow(FavoritesCodec.decodeAll(prefs.all))
+    /** Apps pinned to the remote screen, by device id (devices without pins are absent). */
+    val favorites: StateFlow<Map<String, List<FavoriteApp>>> = _favorites.asStateFlow()
+
+    fun favoritesOf(deviceId: String): List<FavoriteApp> = _favorites.value[deviceId].orEmpty()
+
+    /** Replaces the pinned apps of [deviceId]; an empty list removes the key. */
+    fun setFavorites(deviceId: String, list: List<FavoriteApp>) {
+        val capped = list.take(Favorites.MAX)
+        prefs.edit {
+            if (capped.isEmpty()) remove(FavoritesCodec.key(deviceId)) else putString(FavoritesCodec.key(deviceId), FavoritesCodec.encode(capped))
+        }
+        _favorites.update { m -> if (capped.isEmpty()) m - deviceId else m + (deviceId to capped) }
+    }
 }
+
+/** Per-TV [VolumeMark] (live / static_announced / static_seen; absent = unknown); not a `device:` key. */
+internal fun volumeMarkKey(id: String) = "volume_mark:$id"
+
+internal fun encodeVolumeMark(mark: VolumeMark): String? = if (mark == VolumeMark.UNKNOWN) null else mark.name.lowercase()
+
+internal fun decodeVolumeMark(value: String?): VolumeMark =
+    VolumeMark.entries.firstOrNull { it != VolumeMark.UNKNOWN && it.name.lowercase() == value } ?: VolumeMark.UNKNOWN
