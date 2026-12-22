@@ -117,42 +117,80 @@ fun outsideContent(tvName: String, np: NowPlaying?, connection: OutsideConnectio
     }
 }
 
-/** Why the service stopped by itself. */
-enum class StopReason { CONNECTION_LOST, ASLEEP, IDLE }
+/** What the TV is doing, as far as the notification card is concerned. */
+enum class TvActivity {
+    /** Something plays. */
+    PLAYING,
+    /** Something is loaded (title) but paused or loading. */
+    PAUSED,
+    /** Asleep, nothing loaded, stopped, or no way to know (no now-playing pairing). */
+    IDLE,
+    /** The remote or now playing is (re)connecting: keep what is shown for now. */
+    RECONNECTING,
+    /** The connection dropped (its retry is over or failed). */
+    LOST,
+}
 
-/** One look at the session for [AutoStopPolicy]. */
-data class SessionSnapshot(
-    val connection: OutsideConnection,
-    val power: PowerState,
-    /** Something is playing (known only with now playing; without it, never). */
-    val playing: Boolean,
-)
+/** State of the now-playing (AirPlay) link. */
+enum class NowPlayingLink { UNPAIRED, CONNECTING, CONNECTED, FAILED }
 
 /**
- * When the notification service stops by itself: the connection is gone and its automatic
- * reconnect failed (disconnected for [lostMs]), the TV has been asleep for [asleepMs], or nothing
- * has played for [idleMs]. [now] is injected for tests; call [check] on every change and on a timer.
+ * Reduces the session to a [TvActivity]. Without the "Show what's playing" pairing ([link]
+ * UNPAIRED) there is no playback info, so it is always [TvActivity.IDLE]: the Companion media
+ * control flags (`_iMC _mcF`) are not a reliable "something plays" signal.
  */
-class AutoStopPolicy(
-    private val now: () -> Long,
-    private val lostMs: Long = 5_000,
-    private val asleepMs: Long = 2 * 60_000,
-    private val idleMs: Long = 15 * 60_000,
-) {
-    private var lostSince: Long? = null
-    private var asleepSince: Long? = null
-    private var idleSince: Long = now()
+fun tvActivity(connection: OutsideConnection, power: PowerState, link: NowPlayingLink, np: NowPlaying?): TvActivity = when {
+    connection == OutsideConnection.CONNECTING -> TvActivity.RECONNECTING
+    connection == OutsideConnection.DISCONNECTED -> TvActivity.LOST
+    connection == OutsideConnection.ASLEEP || power == PowerState.OFF -> TvActivity.IDLE
+    link == NowPlayingLink.UNPAIRED -> TvActivity.IDLE
+    link == NowPlayingLink.CONNECTING -> TvActivity.RECONNECTING
+    link == NowPlayingLink.FAILED -> TvActivity.LOST
+    np == null || np.state == PlaybackState.STOPPED -> TvActivity.IDLE
+    np.state == PlaybackState.PLAYING -> TvActivity.PLAYING
+    np.title.isNullOrBlank() -> TvActivity.IDLE
+    // PAUSED, LOADING or UNKNOWN with a title.
+    else -> TvActivity.PAUSED
+}
 
-    fun check(s: SessionSnapshot): StopReason? {
+/**
+ * Show the notification card now that the user left the app? Never while the app is in the
+ * foreground; only while something plays or is loaded (paused with a title).
+ */
+fun showCardOnLeave(appInForeground: Boolean, activity: TvActivity): Boolean =
+    !appInForeground && (activity == TvActivity.PLAYING || activity == TvActivity.PAUSED)
+
+/**
+ * While the card is shown: whether it stays. It goes at once when the app comes to the
+ * foreground, playback stops (nothing loaded, stopped) or the TV sleeps; after [pauseMs] of
+ * continuous pause (playing again resets it; reconnecting doesn't); and when the connection stays
+ * lost for [lostMs]. Once [keep] returns false the card is gone for good (the service stops; a
+ * foreground service can't watch without a notification). [now] is injected for tests; call
+ * [keep] on every change and on a timer.
+ */
+class CardTimer(
+    private val now: () -> Long,
+    private val pauseMs: Long = CARD_PAUSE_MS,
+    private val lostMs: Long = 5_000,
+) {
+    private var pausedSince: Long? = null
+    private var lostSince: Long? = null
+
+    fun keep(appInForeground: Boolean, activity: TvActivity): Boolean {
+        if (appInForeground) return false
         val t = now()
-        lostSince = if (s.connection == OutsideConnection.DISCONNECTED) lostSince ?: t else null
-        asleepSince = if (s.connection != OutsideConnection.DISCONNECTED && s.power == PowerState.OFF) asleepSince ?: t else null
-        if (s.playing) idleSince = t
-        return when {
-            lostSince?.let { t - it >= lostMs } == true -> StopReason.CONNECTION_LOST
-            asleepSince?.let { t - it >= asleepMs } == true -> StopReason.ASLEEP
-            t - idleSince >= idleMs -> StopReason.IDLE
-            else -> null
+        lostSince = if (activity == TvActivity.LOST) lostSince ?: t else null
+        when (activity) {
+            TvActivity.IDLE -> return false
+            TvActivity.PLAYING -> pausedSince = null
+            TvActivity.PAUSED -> pausedSince = pausedSince ?: t
+            TvActivity.RECONNECTING, TvActivity.LOST -> Unit
         }
+        if (pausedSince?.let { t - it >= pauseMs } == true) return false
+        if (lostSince?.let { t - it >= lostMs } == true) return false
+        return true
     }
 }
+
+/** How long a paused card stays. */
+const val CARD_PAUSE_MS = 10 * 60_000L
