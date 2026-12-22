@@ -19,7 +19,12 @@ import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteControl
 import com.fearmikey.hearthremote.core.api.RemoteKey
 import com.fearmikey.hearthremote.core.hap.HapCredentials
+import com.fearmikey.hearthremote.outside.NowPlayingLink
+import com.fearmikey.hearthremote.outside.OutsideConnection
 import com.fearmikey.hearthremote.outside.RemoteSessionService
+import com.fearmikey.hearthremote.outside.TvActivity
+import com.fearmikey.hearthremote.outside.showCardOnLeave
+import com.fearmikey.hearthremote.outside.tvActivity
 import com.fearmikey.hearthremote.tv.CoreError
 import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
 import com.fearmikey.hearthremote.tv.DEFAULT_COMPANION_PORT
@@ -61,8 +66,10 @@ import kotlinx.coroutines.withTimeout
  * Lifetime: the screen reports [onForeground]/[onBackground]; the app reports its own visibility
  * through [activityCallbacks]. Remote screen visible -> session open. Screen gone but the app
  * visible (e.g. Settings) -> closed after [IDLE_CLOSE_MS]. App in the background -> kept by the
- * service when allowed ([canKeepAlive]), else closed after [IDLE_CLOSE_MS]. A session closed that
- * way is [suspended] and reopened by [onForeground].
+ * service (with its notification card) when allowed and something plays ([canKeepAlive]), else
+ * closed after [IDLE_CLOSE_MS]. Once the card is gone it doesn't come back until the app has been
+ * in the foreground again ([cardSpent]). A session closed that way is [suspended] and reopened by
+ * [onForeground].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RemoteSessionManager(private val app: Application, private val container: AppContainer) {
@@ -103,6 +110,10 @@ class RemoteSessionManager(private val app: Application, private val container: 
     private val _keptAlive = MutableStateFlow(false)
     val keptAlive: StateFlow<Boolean> = _keptAlive.asStateFlow()
 
+    /** True while any activity of the app is started: the notification card is never shown then. */
+    private val _appForeground = MutableStateFlow(false)
+    val appForeground: StateFlow<Boolean> = _appForeground.asStateFlow()
+
     private var sessionJob: Job? = null
     private var npJob: Job? = null
 
@@ -116,6 +127,8 @@ class RemoteSessionManager(private val app: Application, private val container: 
     private var suspended = false
     /** Automatic reconnects since the last successful connect; capped so a dead TV doesn't loop. */
     private var autoRetries = 0
+    /** The card was shown and removed since the app was last in the foreground: don't show it again. */
+    private var cardSpent = false
 
     init {
         // Artwork follows the item's artwork id.
@@ -132,11 +145,20 @@ class RemoteSessionManager(private val app: Application, private val container: 
     val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
             startedActivities++
-            if (!appVisible) { appVisible = true; reevaluate() }
+            if (!appVisible) {
+                appVisible = true
+                _appForeground.value = true
+                cardSpent = false
+                reevaluate()
+            }
         }
         override fun onActivityStopped(activity: Activity) {
             startedActivities = (startedActivities - 1).coerceAtLeast(0)
-            if (startedActivities == 0 && !activity.isChangingConfigurations) { appVisible = false; reevaluate() }
+            if (startedActivities == 0 && !activity.isChangingConfigurations) {
+                appVisible = false
+                _appForeground.value = false
+                reevaluate()
+            }
         }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
         override fun onActivityResumed(activity: Activity) {}
@@ -164,6 +186,7 @@ class RemoteSessionManager(private val app: Application, private val container: 
      */
     fun onForeground() {
         screenVisible = true
+        cardSpent = false
         reevaluate()
         if (deviceId == null) return
         val remoteDead = _remote.value?.connectionState?.value is ConnectionState.Disconnected
@@ -203,13 +226,32 @@ class RemoteSessionManager(private val app: Application, private val container: 
         if (!_keptAlive.value) scheduleIdleClose()
     }
 
-    /** Setting on, session alive and the notification can be shown (no foreground service without one). */
+    /**
+     * Setting on, something plays or is loaded ([showCardOnLeave]), the card wasn't already removed
+     * since the app was last open, and the notification can be shown (no foreground service
+     * without one).
+     */
     private fun canKeepAlive(): Boolean {
-        if (!container.store.settings.value.notificationRemote) return false
-        val st = _status.value
-        if (st != RemoteStatus.Connected && st != RemoteStatus.Connecting) return false
+        if (!container.store.settings.value.notificationRemote || cardSpent) return false
+        if (!showCardOnLeave(appVisible, tvActivity())) return false
         val nm = app.getSystemService(NotificationManager::class.java) ?: return false
         return nm.areNotificationsEnabled()
+    }
+
+    /** What the TV is doing, for the notification card (see [tvActivity]). */
+    fun tvActivity(): TvActivity {
+        val conn = when (_status.value) {
+            RemoteStatus.Connected -> if (power.value == PowerState.OFF) OutsideConnection.ASLEEP else OutsideConnection.CONNECTED
+            RemoteStatus.Connecting -> OutsideConnection.CONNECTING
+            else -> OutsideConnection.DISCONNECTED
+        }
+        val link = when (_npStatus.value) {
+            NowPlayingStatus.Unpaired -> NowPlayingLink.UNPAIRED
+            NowPlayingStatus.Connecting -> NowPlayingLink.CONNECTING
+            NowPlayingStatus.Connected -> NowPlayingLink.CONNECTED
+            is NowPlayingStatus.Failed -> NowPlayingLink.FAILED
+        }
+        return tvActivity(conn, power.value, link, nowPlaying.value.takeIf { link == NowPlayingLink.CONNECTED })
     }
 
     private fun startKeepAlive() {
@@ -238,12 +280,15 @@ class RemoteSessionManager(private val app: Application, private val container: 
     }
 
     /**
-     * The service is ending (Disconnect, auto-stop, notification permission gone). [close] closes
-     * the session too; the remote screen reconnects when it is opened again.
+     * The service is ending (Disconnect, card removed, notification permission gone). [close]
+     * closes the session too; the remote screen reconnects when it is opened again. Otherwise the
+     * session follows the normal background rule (closed after [IDLE_CLOSE_MS]); the card doesn't
+     * come back until the app has been in the foreground again.
      */
     fun endKeepAlive(close: Boolean) {
         _keptAlive.value = false
         if (screenVisible) return
+        if (!appVisible) cardSpent = true
         if (close && deviceId != null) {
             close(keepId = true)
             suspended = true

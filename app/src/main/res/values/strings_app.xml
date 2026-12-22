@@ -191,7 +191,7 @@
     <string name="settings_about_source">Source code on GitHub</string>
     <!-- Notification, tile, widget -->
     <string name="settings_notification_remote">Remote in notification</string>
-    <string name="settings_notification_remote_desc">Play/pause, skip and TV volume from the notification and lock screen while a TV is connected</string>
+    <string name="settings_notification_remote_desc">When you leave the app while something plays: play/pause, skip and TV volume in the notification and on the lock screen. Needs \"Show what\'s playing\" for that TV. Once closed, it comes back the next time you leave the app during playback.</string>
     <string name="settings_notification_remote_blocked">Notifications are off for Hearth Remote, so the remote closes when you leave the app.</string>
     <string name="settings_notification_remote_allow">Allow</string>
     <string name="notif_connected">Connected</string>

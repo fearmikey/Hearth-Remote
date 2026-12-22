@@ -32,7 +32,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
-import com.fearmikey.hearthremote.core.api.PlaybackState as TvPlaybackState
 
 /**
  * Keeps the remote session ([com.fearmikey.hearthremote.remote.RemoteSessionManager]) alive after
@@ -42,14 +41,18 @@ import com.fearmikey.hearthremote.core.api.PlaybackState as TvPlaybackState
  * Play-Pause / Next / Disconnect. The session's [VolumeProvider] sends the phone's volume keys to the
  * TV while the TV can change its volume and the "volume keys" setting is on.
  *
- * Stops itself on Disconnect, when the app comes back to the foreground (the activity reuses the
- * session), and by [AutoStopPolicy]: connection lost for good, TV asleep 2 min, nothing playing 15 min.
+ * Started only when the user leaves the app while something plays or is loaded (see
+ * [showCardOnLeave]); never shown while the app is in the foreground. Stops itself (removing the
+ * card) on Disconnect, when the app comes back to the foreground (the activity reuses the
+ * session), and by [CardTimer]: playback stopped or TV asleep at once, paused for 10 minutes,
+ * connection lost for good. It then doesn't come back by itself: the session follows the normal
+ * background rule and the card reappears the next time the user leaves the app during playback.
  */
 class RemoteSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sessions by lazy { appContainer.sessions }
     private lateinit var mediaSession: MediaSession
-    private lateinit var policy: AutoStopPolicy
+    private lateinit var cardTimer: CardTimer
     private var started = false
     private var stopping = false
     private var remoteVolume: Boolean? = null
@@ -66,7 +69,7 @@ class RemoteSessionService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureChannel(this)
-        policy = AutoStopPolicy(SystemClock::elapsedRealtime)
+        cardTimer = CardTimer(SystemClock::elapsedRealtime, pauseMs = pauseTimeoutMs())
         mediaSession = MediaSession(this, "HearthRemote").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = perform(OutsideAction.PLAY_PAUSE)
@@ -83,7 +86,7 @@ class RemoteSessionService : Service() {
             merge(
                 sessions.status.map { }, sessions.nowPlaying.map { }, sessions.nowPlayingStatus.map { },
                 sessions.artwork.map { }, sessions.power.map { }, sessions.volumeControl.map { },
-                sessions.deviceIdFlow.map { }, appContainer.store.settings.map { },
+                sessions.deviceIdFlow.map { }, appContainer.store.settings.map { }, sessions.appForeground.map { },
             ).collect { refresh() }
         }
         // The app came back (or the manager let go): hand the session over, don't close it.
@@ -102,7 +105,7 @@ class RemoteSessionService : Service() {
         // startForegroundService() requires startForeground() soon, whatever the action.
         goForeground()
         when (val action = intent?.action) {
-            ACTION_KEEP -> if (!sessions.keptAlive.value) stop(close = false)
+            ACTION_KEEP -> if (!sessions.keptAlive.value) stop(close = false) else checkPolicy()
             else -> outsideActionFor(action)?.let(::perform) ?: run { if (!sessions.keptAlive.value) stop(close = false) }
         }
         return START_NOT_STICKY
@@ -136,7 +139,15 @@ class RemoteSessionService : Service() {
         stopping = true
         sessions.endKeepAlive(close)
         stopForeground(STOP_FOREGROUND_REMOVE)
+        // Drops the Quick Settings / lock-screen player right away too.
+        mediaSession.isActive = false
         stopSelf()
+    }
+
+    /** [CARD_PAUSE_MS]; debug builds can shorten it for testing with files/debug_card_pause_ms (run-as). */
+    private fun pauseTimeoutMs(): Long {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return CARD_PAUSE_MS
+        return runCatching { java.io.File(filesDir, "debug_card_pause_ms").readText().trim().toLong() }.getOrNull() ?: CARD_PAUSE_MS
     }
 
     private fun connection(): OutsideConnection = when (sessions.status.value) {
@@ -147,18 +158,10 @@ class RemoteSessionService : Service() {
 
     private fun checkPolicy() {
         if (stopping || !started) return
-        val np = sessions.nowPlaying.value.takeIf { sessions.nowPlayingStatus.value == NowPlayingStatus.Connected }
-        val conn = connection()
-        val reason = policy.check(
-            SessionSnapshot(
-                connection = if (conn == OutsideConnection.ASLEEP) OutsideConnection.CONNECTED else conn,
-                power = sessions.power.value,
-                playing = np?.state == TvPlaybackState.PLAYING,
-            )
-        )
-        if (reason != null) {
-            android.util.Log.i("HearthRemote", "notification remote stopped: $reason")
-            stop(close = true)
+        val activity = sessions.tvActivity()
+        if (!cardTimer.keep(sessions.appForeground.value, activity)) {
+            android.util.Log.i("HearthRemote", "notification card removed: $activity, app in foreground ${sessions.appForeground.value}")
+            stop(close = false)
         }
     }
 
@@ -179,6 +182,8 @@ class RemoteSessionService : Service() {
     }
 
     private fun refresh() {
+        // Remove the card at once when it should go, before showing the new state.
+        checkPolicy()
         if (stopping) return
         val c = content()
         // Many flows change together: only touch the session / notification when what they show changed.
@@ -189,7 +194,6 @@ class RemoteSessionService : Service() {
             updateSession(c)
             if (started) getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification(c))
         }
-        checkPolicy()
     }
 
     private fun updateSession(c: OutsideContent) {
