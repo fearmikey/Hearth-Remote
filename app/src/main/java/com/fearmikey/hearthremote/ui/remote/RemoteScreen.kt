@@ -183,6 +183,10 @@ fun RemoteScreen(
     LaunchedEffect(vm) {
         vm.errors.collect { snackbar.showSnackbar(res.getString(errorRes(it))) }
     }
+    // The TV's level turned out not to move (HDMI-CEC): say once why the slider went away.
+    LaunchedEffect(vm) {
+        vm.volumeHidden.collect { snackbar.showSnackbar(res.getString(R.string.remote_volume_static)) }
+    }
 
     var showApps by rememberSaveable { mutableStateOf(false) }
     var showKeyboard by rememberSaveable { mutableStateOf(false) }
@@ -356,8 +360,9 @@ fun RemoteScreen(
                 RemoteButton(Icons.Default.Apps, stringResource(R.string.remote_apps), { buzz(); vm.loadApps(); showApps = true }, enabled = connected)
                 RemoteButton(Icons.Default.Keyboard, stringResource(R.string.remote_keyboard), { buzz(); keyboardAuto = false; showKeyboard = true }, enabled = connected)
             }
-            // The TV reports its level: a slim slider under the buttons. Dragging sends Volume −/+ presses
-            // until the TV reaches the picked level (HDMI-CEC TVs only take steps).
+            // The TV reports a real level: a slim slider under the buttons. Dragging sends Volume −/+
+            // presses until the TV reaches the picked level. No slider when the level never moves
+            // (HDMI-CEC TVs usually report a fixed one; the view model hides it then).
             val level = volumeLevel
             if (volumeEnabled && level != null) {
                 VolumeSlider(level = level, labelLevel = volumeLabelLevel ?: level, onDrag = vm::dragVolume, onRelease = vm::releaseVolume)

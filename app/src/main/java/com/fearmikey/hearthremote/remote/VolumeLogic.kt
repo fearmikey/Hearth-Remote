@@ -222,6 +222,100 @@ class VolumeStepper(
 }
 
 /**
+ * Notices a TV whose reported volume level never moves, so the slider can be hidden.
+ *
+ * On a real Apple TV that controls the TV's volume over HDMI-CEC, Volume −/+ presses changed the
+ * TV's real volume, but the level the Apple TV reported stayed at 48 % the whole time: CEC has no
+ * absolute volume, so the Apple TV reports a fixed, made-up level. A slider (and a percentage)
+ * would only show a number that means nothing there, and stepping toward it can't work.
+ *
+ * Rule: [minPresses] acknowledged presses in a row in the same direction ([onPress]) with no level
+ * change by [settleMs] after the last one ([checkAt], [check]) mark the level as static, unless the
+ * level was already at the end the presses push toward (0 % for −, 100 % for +). Any later level
+ * change between two reports of one session ([onLevel]) clears the mark (the user switched the
+ * Apple TV to a speaker or TV that reports its level). The first report of a session is only a
+ * baseline. Pure, time passed in; the caller persists [Change.MARK] / [Change.CLEAR] per TV and
+ * passes the stored mark as [initiallyStatic] on the next connect.
+ */
+class VolumeStaticDetector(
+    initiallyStatic: Boolean = false,
+    private val settleMs: Long = 1_500,
+    private val minPresses: Int = 2,
+) {
+    enum class Change { MARK, CLEAR }
+
+    /** True while the TV's reported level is believed to be fixed (hide the slider). */
+    var static: Boolean = initiallyStatic
+        private set
+
+    private var level: Float? = null
+    private var runUp: Boolean? = null
+    private var runStart: Float? = null
+    private var runCount = 0
+    private var lastPressAt = Long.MIN_VALUE
+
+    /** A new connection: the next report is a baseline, not a change. */
+    fun newSession() {
+        level = null
+        resetRun()
+    }
+
+    /** The TV reported [reported] (null: no level); returns [Change.CLEAR] when a static mark is disproved. */
+    fun onLevel(reported: Float?): Change? {
+        val prev = level
+        level = reported
+        if (reported == null || prev == null) {
+            resetRun()
+            return null
+        }
+        if (abs(reported - prev) <= VolumeStepper.MIN_OBSERVABLE) return null
+        resetRun()
+        if (!static) return null
+        static = false
+        return Change.CLEAR
+    }
+
+    /** A Volume Up/Down press (button, phone key or slider step) was acknowledged at [nowMs]. */
+    fun onPress(up: Boolean, nowMs: Long) {
+        val l = level
+        val atLimit = l != null && if (up) l >= 1f - VolumeStepper.MIN_OBSERVABLE else l <= VolumeStepper.MIN_OBSERVABLE
+        if (l == null || static || atLimit) {
+            resetRun()
+            return
+        }
+        if (runUp != up || runStart == null) {
+            runUp = up
+            runStart = l
+            runCount = 0
+        }
+        runCount++
+        lastPressAt = maxOf(lastPressAt, nowMs)
+    }
+
+    /** When [check] can decide, or null when no run of presses is waiting for the level. */
+    fun checkAt(): Long? = if (!static && runCount >= minPresses) lastPressAt + settleMs else null
+
+    /** Returns [Change.MARK] when the presses' settle time passed without the level moving. */
+    fun check(nowMs: Long): Change? {
+        val at = checkAt() ?: return null
+        if (nowMs < at) return null
+        val l = level
+        val start = runStart
+        resetRun()
+        if (l == null || start == null || abs(l - start) > VolumeStepper.MIN_OBSERVABLE) return null
+        static = true
+        return Change.MARK
+    }
+
+    private fun resetRun() {
+        runUp = null
+        runStart = null
+        runCount = 0
+        lastPressAt = Long.MIN_VALUE
+    }
+}
+
+/**
  * What the slider shows: nothing when the TV doesn't report a level (the layout stays as before),
  * otherwise the optimistic level while dragging or stepping, else the TV's.
  */

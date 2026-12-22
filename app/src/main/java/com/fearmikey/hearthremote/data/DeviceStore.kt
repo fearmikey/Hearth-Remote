@@ -36,8 +36,15 @@ class DeviceStore(context: Context) {
 
     /** Removes the device and both credential sets. */
     fun forget(id: String) {
-        prefs.edit { remove(DeviceCodec.key(id)) }
+        prefs.edit { remove(DeviceCodec.key(id)); remove(volumeStaticKey(id)) }
         _devices.update { list -> list.filterNot { it.id == id } }
+    }
+
+    /** True when this TV's reported volume level was seen not to move (HDMI-CEC): no slider. */
+    fun isVolumeStatic(id: String): Boolean = prefs.getBoolean(volumeStaticKey(id), false)
+
+    fun setVolumeStatic(id: String, static: Boolean) {
+        prefs.edit { if (static) putBoolean(volumeStaticKey(id), true) else remove(volumeStaticKey(id)) }
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -53,3 +60,6 @@ class DeviceStore(context: Context) {
         }
     }
 }
+
+/** Per-TV mark that its reported volume level doesn't move (see VolumeStaticDetector); not a `device:` key. */
+internal fun volumeStaticKey(id: String) = "volume_static:$id"

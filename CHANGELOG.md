@@ -6,7 +6,7 @@ All notable changes to Hearth Remote are documented here.
 
 ### Added
 - Quick TV switcher: with more than one TV saved, tap the TV's name at the top of the remote to switch to another one (shows each TV's model and whether it's online; an unpaired TV opens pairing). Back still goes to the home screen.
-- **Volume Slider:** when the Apple TV reports its volume, the remote shows a slim volume slider with the level in percent under the buttons. Drag it and the app presses Volume −/+ for you until the TV reaches the level you picked, so it also works with TVs whose volume the Apple TV controls over HDMI-CEC (those only take volume steps). The percentage shows the TV's real level. TVs that don't report a level keep the plain buttons.
+- **Volume Slider:** when the Apple TV reports a real volume level, the remote shows a slim volume slider with the level in percent under the buttons. Drag it and the app presses Volume −/+ for you until the TV reaches the level you picked; the percentage shows the TV's real level. TVs controlled over HDMI-CEC usually don't report a real level (it stays the same whatever you do), so after a couple of Volume −/+ presses the app notices, hides the slider for that TV and keeps the −/+ buttons.
 
 ### Changed
 - On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
