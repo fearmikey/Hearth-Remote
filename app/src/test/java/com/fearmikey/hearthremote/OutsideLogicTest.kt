@@ -5,17 +5,20 @@ import com.fearmikey.hearthremote.core.api.NowPlaying
 import com.fearmikey.hearthremote.core.api.PlaybackState
 import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.RemoteKey
-import com.fearmikey.hearthremote.outside.AutoStopPolicy
+import com.fearmikey.hearthremote.outside.CARD_PAUSE_MS
+import com.fearmikey.hearthremote.outside.CardTimer
+import com.fearmikey.hearthremote.outside.NowPlayingLink
 import com.fearmikey.hearthremote.outside.OutsideAction
 import com.fearmikey.hearthremote.outside.OutsideConnection
 import com.fearmikey.hearthremote.outside.intentActionFor
 import com.fearmikey.hearthremote.outside.outsideActionFor
-import com.fearmikey.hearthremote.outside.SessionSnapshot
 import com.fearmikey.hearthremote.outside.SessionState
-import com.fearmikey.hearthremote.outside.StopReason
+import com.fearmikey.hearthremote.outside.TvActivity
 import com.fearmikey.hearthremote.outside.TvCommand
 import com.fearmikey.hearthremote.outside.commandFor
 import com.fearmikey.hearthremote.outside.outsideContent
+import com.fearmikey.hearthremote.outside.showCardOnLeave
+import com.fearmikey.hearthremote.outside.tvActivity
 import com.fearmikey.hearthremote.outside.volumeDirectionToAction
 import com.fearmikey.hearthremote.ui.BackStack
 import org.junit.Assert.assertEquals
@@ -107,65 +110,125 @@ class OutsideLogicTest {
 
     private class Clock(var t: Long = 0) { fun now() = t }
 
-    private fun snap(conn: OutsideConnection = OutsideConnection.CONNECTED, power: PowerState = PowerState.ON, playing: Boolean = false) =
-        SessionSnapshot(conn, power, playing)
+    private fun activity(
+        np: NowPlaying?,
+        conn: OutsideConnection = OutsideConnection.CONNECTED,
+        power: PowerState = PowerState.ON,
+        link: NowPlayingLink = NowPlayingLink.CONNECTED,
+    ) = tvActivity(conn, power, link, np)
 
     @Test
-    fun stopsAfterFifteenMinutesWithNothingPlaying() {
-        val clock = Clock()
-        val p = AutoStopPolicy(clock::now)
-        assertNull(p.check(snap()))
-        clock.t = 14 * 60_000L
-        assertNull(p.check(snap()))
-        clock.t = 15 * 60_000L
-        assertEquals(StopReason.IDLE, p.check(snap()))
+    fun activityFromNowPlaying() {
+        assertEquals(TvActivity.PLAYING, activity(song))
+        // Playing without a title still counts (some apps send no metadata).
+        assertEquals(TvActivity.PLAYING, activity(NowPlaying(state = PlaybackState.PLAYING)))
+        assertEquals(TvActivity.PAUSED, activity(song.copy(state = PlaybackState.PAUSED)))
+        assertEquals(TvActivity.PAUSED, activity(song.copy(state = PlaybackState.LOADING)))
+        assertEquals(TvActivity.PAUSED, activity(song.copy(state = PlaybackState.UNKNOWN)))
+        // Nothing loaded: no title, stopped, nothing at all.
+        assertEquals(TvActivity.IDLE, activity(NowPlaying(state = PlaybackState.PAUSED)))
+        assertEquals(TvActivity.IDLE, activity(song.copy(title = " ", state = PlaybackState.PAUSED)))
+        assertEquals(TvActivity.IDLE, activity(song.copy(state = PlaybackState.STOPPED)))
+        assertEquals(TvActivity.IDLE, activity(NowPlaying()))
+        assertEquals(TvActivity.IDLE, activity(null))
     }
 
     @Test
-    fun playingResetsTheIdleTimer() {
-        val clock = Clock()
-        val p = AutoStopPolicy(clock::now)
-        clock.t = 10 * 60_000L
-        assertNull(p.check(snap(playing = true)))
-        clock.t = 24 * 60_000L
-        assertNull(p.check(snap()))
-        clock.t = 25 * 60_000L
-        assertEquals(StopReason.IDLE, p.check(snap()))
+    fun activityAsleepUnpairedAndConnecting() {
+        // The owner's case: "Wall Art · Asleep" with nothing playing.
+        assertEquals(TvActivity.IDLE, activity(song, conn = OutsideConnection.ASLEEP))
+        assertEquals(TvActivity.IDLE, activity(song, power = PowerState.OFF))
+        // Unknown power (TV doesn't report it) doesn't block.
+        assertEquals(TvActivity.PLAYING, activity(song, power = PowerState.UNKNOWN))
+        // No "Show what's playing" pairing: no playback info, never a card.
+        assertEquals(TvActivity.IDLE, activity(null, link = NowPlayingLink.UNPAIRED))
+        assertEquals(TvActivity.RECONNECTING, activity(null, link = NowPlayingLink.CONNECTING))
+        assertEquals(TvActivity.LOST, activity(null, link = NowPlayingLink.FAILED))
+        assertEquals(TvActivity.RECONNECTING, activity(song, conn = OutsideConnection.CONNECTING))
+        assertEquals(TvActivity.LOST, activity(song, conn = OutsideConnection.DISCONNECTED))
     }
 
     @Test
-    fun stopsAfterTwoMinutesAsleep() {
-        val clock = Clock()
-        val p = AutoStopPolicy(clock::now)
-        clock.t = 1_000
-        assertNull(p.check(snap(power = PowerState.OFF)))
-        clock.t = 61_000
-        assertNull(p.check(snap(power = PowerState.OFF)))
-        // Woke up: the timer starts over.
-        clock.t = 62_000
-        assertNull(p.check(snap(power = PowerState.ON, playing = true)))
-        clock.t = 63_000
-        assertNull(p.check(snap(power = PowerState.OFF)))
-        clock.t = 63_000 + 119_999
-        assertNull(p.check(snap(power = PowerState.OFF)))
-        clock.t = 63_000 + 120_000
-        assertEquals(StopReason.ASLEEP, p.check(snap(power = PowerState.OFF)))
+    fun cardOnLeaveOnlyWhenSomethingIsLoadedAndNeverInTheForeground() {
+        for (a in TvActivity.entries) {
+            assertFalse("foreground $a", showCardOnLeave(appInForeground = true, activity = a))
+        }
+        assertTrue(showCardOnLeave(false, TvActivity.PLAYING))
+        assertTrue(showCardOnLeave(false, TvActivity.PAUSED))
+        assertFalse(showCardOnLeave(false, TvActivity.IDLE))
+        assertFalse(showCardOnLeave(false, TvActivity.RECONNECTING))
+        assertFalse(showCardOnLeave(false, TvActivity.LOST))
     }
 
     @Test
-    fun stopsWhenTheConnectionStaysLost() {
+    fun cardGoesAtOnceWhenPlaybackStopsTheTvSleepsOrTheAppOpens() {
         val clock = Clock()
-        val p = AutoStopPolicy(clock::now)
-        assertNull(p.check(snap(OutsideConnection.DISCONNECTED)))
+        val idle = CardTimer(clock::now)
+        assertTrue(idle.keep(false, TvActivity.PLAYING))
+        assertFalse(idle.keep(false, TvActivity.IDLE))
+        val asleep = CardTimer(clock::now)
+        assertTrue(asleep.keep(false, TvActivity.PAUSED))
+        assertFalse(asleep.keep(false, activity(song, power = PowerState.OFF)))
+        val opened = CardTimer(clock::now)
+        assertTrue(opened.keep(false, TvActivity.PLAYING))
+        assertFalse(opened.keep(true, TvActivity.PLAYING))
+    }
+
+    @Test
+    fun pausedCardStaysTenMinutes() {
+        val clock = Clock()
+        val p = CardTimer(clock::now)
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = CARD_PAUSE_MS - 1
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = CARD_PAUSE_MS
+        assertFalse(p.keep(false, TvActivity.PAUSED))
+    }
+
+    @Test
+    fun resumingResetsThePauseTimer() {
+        val clock = Clock()
+        val p = CardTimer(clock::now)
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = 9 * 60_000L
+        assertTrue(p.keep(false, TvActivity.PLAYING))
+        clock.t = 30 * 60_000L
+        assertTrue(p.keep(false, TvActivity.PLAYING))
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = 30 * 60_000L + CARD_PAUSE_MS - 1
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = 30 * 60_000L + CARD_PAUSE_MS
+        assertFalse(p.keep(false, TvActivity.PAUSED))
+    }
+
+    @Test
+    fun reconnectingKeepsThePauseClockRunning() {
+        val clock = Clock()
+        val p = CardTimer(clock::now, pauseMs = 60_000)
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = 30_000
+        assertTrue(p.keep(false, TvActivity.RECONNECTING))
+        clock.t = 59_999
+        assertTrue(p.keep(false, TvActivity.PAUSED))
+        clock.t = 60_000
+        assertFalse(p.keep(false, TvActivity.RECONNECTING))
+    }
+
+    @Test
+    fun lostConnectionGivesUpAfterFiveSeconds() {
+        val clock = Clock()
+        val p = CardTimer(clock::now)
+        assertTrue(p.keep(false, TvActivity.PLAYING))
+        assertTrue(p.keep(false, TvActivity.LOST))
         // The automatic reconnect is in flight: connecting never counts as lost.
         clock.t = 1_000
-        assertNull(p.check(snap(OutsideConnection.CONNECTING)))
+        assertTrue(p.keep(false, TvActivity.RECONNECTING))
         clock.t = 21_000
-        assertNull(p.check(snap(OutsideConnection.DISCONNECTED)))
+        assertTrue(p.keep(false, TvActivity.LOST))
         clock.t = 25_999
-        assertNull(p.check(snap(OutsideConnection.DISCONNECTED)))
+        assertTrue(p.keep(false, TvActivity.LOST))
         clock.t = 26_000
-        assertEquals(StopReason.CONNECTION_LOST, p.check(snap(OutsideConnection.DISCONNECTED)))
+        assertFalse(p.keep(false, TvActivity.LOST))
     }
 
     @Test

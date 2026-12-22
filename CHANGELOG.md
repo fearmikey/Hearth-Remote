@@ -5,7 +5,7 @@ All notable changes to Hearth Remote are documented here.
 ## [Unreleased]
 
 ### Added
-- Remote in the notification and on the lock screen: when you leave the app while a TV is connected, a notification keeps the remote handy with Play/Pause, Previous, Next and Disconnect, shows what's playing (title, artist, artwork) when "Show what's playing" is paired, and the phone's volume keys keep changing the TV's volume. It closes by itself when the TV sleeps for 2 minutes, nothing plays for 15 minutes or the connection is lost, and coming back to the app reuses the connection. Turn it off in Settings → Remote in notification (needs notification permission on Android 13+).
+- **Remote in the Notification:** when you leave the app while something is playing on the TV, the notification and lock screen show what's playing (title, artist, artwork) with Play/Pause, Previous, Next and Disconnect, and the phone's volume keys keep changing the TV's volume. It never shows while the app is open, and not when the TV is asleep or nothing is playing. It goes away as soon as playback stops or the TV sleeps, or after 10 minutes paused, and comes back the next time you leave the app while something plays. Needs "Show what's playing" for that TV. Turn it off in Settings → Remote in notification (needs notification permission on Android 13+).
 
 ### Changed
 - On an Apple TV that can't change the volume (volume set to infrared because the TV or sound bar has no HDMI-CEC; only the Siri Remote can send infrared), the volume buttons are now greyed out with a "Why?" explanation of the Apple TV setting to change, instead of silently doing nothing. The phone's volume keys then control the phone.
