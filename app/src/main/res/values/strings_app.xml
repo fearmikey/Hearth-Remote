@@ -36,7 +36,7 @@
     <string name="onboarding_network_denied">Without it, the app can\'t find or control your TV. You can turn it on later from the Finish setup card.</string>
     <string name="onboarding_network_settings_hint">Android won\'t ask again. Open the app\'s settings and allow Nearby devices / local network access.</string>
     <string name="onboarding_notifications_title">Remote in your notifications</string>
-    <string name="onboarding_notifications_body">When you leave the app while a TV is connected, play/pause, skip and the TV\'s volume stay in your notifications and on the lock screen.</string>
+    <string name="onboarding_notifications_body">When you leave the app while something plays on the TV, play/pause, skip and the TV\'s volume stay in your notifications and on the lock screen.</string>
     <string name="onboarding_notifications_optional">Optional. Without it the remote closes a few seconds after you leave the app. You can change this later in Settings.</string>
     <string name="onboarding_notifications_settings_hint">Android won\'t ask again. Open the app\'s notification settings to allow them.</string>
     <string name="onboarding_ready_title">You\'re ready</string>
