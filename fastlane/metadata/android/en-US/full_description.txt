@@ -11,6 +11,6 @@ Hearth Remote turns your phone into a remote for the Apple TVs on your local net
 <li>Light, dark and pure black themes, Material You colors</li>
 </ul>
 
-Local network only: no account, no cloud, no tracking. Pairing keys stay on your phone and are excluded from backups.
+Local network only: no account, no cloud, no tracking. Pairing keys stay on your phone and are excluded from backups. Optional app icons (off by default) are looked up on Apple's App Store servers.
 
 Not affiliated with Apple. Apple TV is a trademark of Apple Inc.
