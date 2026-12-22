@@ -60,6 +60,12 @@ STATES = {
     "stopped": protobuf.PlaybackState.Stopped,
     "loading": protobuf.PlaybackState.Interrupted,
 }
+VOLUME_CAPABILITIES = {
+    "none": getattr(protobuf.VolumeCapabilities, "None"),  # "None" is a Python keyword
+    "relative": protobuf.VolumeCapabilities.Relative,
+    "absolute": protobuf.VolumeCapabilities.Absolute,
+    "both": protobuf.VolumeCapabilities.Both,
+}
 COLORS = {"red": (220, 40, 40), "green": (40, 200, 60), "blue": (40, 80, 220), "yellow": (230, 210, 40)}
 
 
@@ -384,7 +390,26 @@ class DataChannel(BaseDataStreamChannel):
         np = self.fake.np
         self.send_protobuf(np.set_state_message())
         self.send_protobuf(np.now_playing_client_message())
+        caps = self.fake.args.volume_capabilities
+        if caps != "off":
+            self.send_volume_capabilities(caps)
         self.reply(message)
+
+    def send_volume_capabilities(self, caps: str) -> None:
+        """Volume capabilities as pyatv's fake MRP device sends them (tests/fake_device/mrp.py volume_control)."""
+        value = VOLUME_CAPABILITIES[caps]
+        available = caps != "none"
+        msg = messages.create(protobuf.VOLUME_CONTROL_AVAILABILITY_MESSAGE)
+        protobuf.extract_inner(msg).volumeControlAvailable = available
+        protobuf.extract_inner(msg).volumeCapabilities = value
+        self.send_protobuf(msg)
+        msg = messages.create(protobuf.VOLUME_CONTROL_CAPABILITIES_DID_CHANGE_MESSAGE)
+        inner = protobuf.extract_inner(msg)
+        inner.capabilities.volumeControlAvailable = available
+        inner.capabilities.volumeCapabilities = value
+        inner.outputDeviceUID = DEVICE_UID
+        self.send_protobuf(msg)
+        log("  ", f"volume capabilities {caps}")
 
     def on_get_keyboard_session_message(self, message, inner) -> None:
         self.reply(message, protobuf.KEYBOARD_MESSAGE)
@@ -617,6 +642,12 @@ async def main() -> None:
     parser.add_argument("--position", type=float, default=30.0)
     parser.add_argument("--state", choices=sorted(STATES), default="playing")
     parser.add_argument("--artwork", choices=sorted(COLORS) + ["none"], default="red")
+    parser.add_argument(
+        "--volume-capabilities",
+        choices=["off"] + sorted(VOLUME_CAPABILITIES),
+        default="off",
+        help="send VolumeControlAvailability + VolumeControlCapabilitiesDidChange after CLIENT_UPDATES_CONFIG (default off: not sent)",
+    )
     parser.add_argument("--debug", action="store_true", help="pyatv debug logging (decoded protobufs)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.WARNING, stream=sys.stdout)
