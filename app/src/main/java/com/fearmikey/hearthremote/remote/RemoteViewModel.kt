@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -102,18 +101,25 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     /** The level the TV reports (RemoteControl.volumeLevel), null when it doesn't. */
     private val reportedVolume: StateFlow<Float?> = remote.flatMapLatest { it?.volumeLevel ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    /** Slider position while dragging and until the TV reports the picked level (optimistic UI). */
+    /** Slider position while dragging and while the volume presses go out (optimistic UI). */
     private val volumeOptimistic = MutableStateFlow<Float?>(null)
+    private val volumeDragging = MutableStateFlow(false)
     /**
      * Volume slider level 0..1: the TV's reported level, or the optimistic one while dragging and
-     * settling. Null when the TV doesn't report a level: no slider, the remote looks as before.
+     * stepping. Null when the TV doesn't report a level: no slider, the remote looks as before.
      */
     val volumeLevel: StateFlow<Float?> = combine(reportedVolume, volumeOptimistic, ::shownVolume)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private val volumeThrottle = VolumeSendThrottle()
-    /** SetVolume requests go out one at a time; a newer level replaces one still waiting. */
-    private val volumeSends = Channel<Float>(Channel.CONFLATED)
-    private var volumeSettleJob: Job? = null
+    /** The slider's percentage: the finger's level while dragging, otherwise the TV's real level. */
+    val volumeLabelLevel: StateFlow<Float?> = combine(reportedVolume, volumeOptimistic, volumeDragging, ::volumeLabel)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /**
+     * Steps the TV to the slider's level with Volume Up/Down presses (see VolumeStepper for why not
+     * SetVolume). One per session: the learned step size resets with the connection.
+     */
+    private var volumeStepper = VolumeStepper()
+    /** Wakes the stepping loop: new target, new reported level, or a cancel. */
+    private val volumeWake = Channel<Unit>(Channel.CONFLATED)
     val nowPlaying: StateFlow<NowPlaying?> = source.flatMapLatest { it?.nowPlaying ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -162,15 +168,49 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        // Volume slider levels, in order; failures stay quiet (the slider settles to the TV's level).
+        // Volume slider: the TV's level feeds the stepper; one loop sends its presses in order.
+        // Everything runs on the main thread, so the stepper needs no locking.
         viewModelScope.launch {
-            for (level in volumeSends) {
-                val r = remote.value ?: continue
-                try {
-                    r.setVolume(level)
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    android.util.Log.w("HearthRemote", "set volume failed", t)
+            reportedVolume.collect {
+                volumeStepper.onLevel(it, SystemClock.uptimeMillis())
+                volumeWake.trySend(Unit)
+            }
+        }
+        viewModelScope.launch {
+            var idle = true
+            while (true) {
+                val action = volumeStepper.next(SystemClock.uptimeMillis())
+                if (action != VolumeStepper.Action.Done) idle = false
+                when (action) {
+                    is VolumeStepper.Action.Press -> {
+                        val r = remote.value
+                        if (r == null) {
+                            volumeStepper.cancel()
+                        } else {
+                            try {
+                                r.press(if (action.up) RemoteKey.VOLUME_UP else RemoteKey.VOLUME_DOWN)
+                                volumeStepper.pressDone(SystemClock.uptimeMillis())
+                            } catch (t: Throwable) {
+                                if (t is CancellationException) throw t
+                                android.util.Log.w("HearthRemote", "volume step failed", t)
+                                volumeStepper.cancel()
+                            }
+                        }
+                    }
+                    is VolumeStepper.Action.Wait ->
+                        withTimeoutOrNull(action.untilMs - SystemClock.uptimeMillis()) { volumeWake.receive() }
+                    VolumeStepper.Action.Done -> {
+                        if (!idle) {
+                            idle = true
+                            android.util.Log.d(
+                                "HearthRemote",
+                                "volume steps: ${volumeStepper.stopReason} after ${volumeStepper.presses} presses, step ${volumeStepper.step}",
+                            )
+                        }
+                        // Settled (or stopped): once the finger is up, show where the TV really is.
+                        if (!volumeDragging.value) volumeOptimistic.value = null
+                        volumeWake.receive()
+                    }
                 }
             }
         }
@@ -351,7 +391,10 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun press(key: RemoteKey, type: PressType = PressType.TAP) = send { it.press(key, type) }
+    fun press(key: RemoteKey, type: PressType = PressType.TAP) {
+        if (key == RemoteKey.VOLUME_UP || key == RemoteKey.VOLUME_DOWN) stopVolumeStepping()
+        send { it.press(key, type) }
+    }
 
     fun media(command: MediaCommand) = send { it.media(command) }
 
@@ -370,22 +413,38 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         touches.trySend(event)
     }
 
-    /** The volume slider moved: show it at once, send throttled levels while the finger drags. */
+    /**
+     * The volume slider moved: show it at once and step the TV toward it (presses start while the
+     * finger is still down and follow it; the stepper limits their rate).
+     */
     fun dragVolume(level: Float) {
-        volumeSettleJob?.cancel()
+        if (!volumeDragging.value) {
+            volumeDragging.value = true
+            volumeStepper.newGesture()
+        }
         volumeOptimistic.value = level
-        volumeThrottle.onDrag(level, SystemClock.uptimeMillis())?.let { volumeSends.trySend(it) }
+        volumeStepper.retarget(level)
+        volumeWake.trySend(Unit)
     }
 
-    /** Finger up: send the final level and keep showing it until the TV reports it (or a timeout). */
+    /**
+     * Finger up: keep the slider at the picked level until the presses are done, then it settles
+     * to the TV's reported level (the stepping loop clears the optimistic value).
+     */
     fun releaseVolume() {
-        val level = volumeOptimistic.value ?: return
-        volumeThrottle.onRelease(level, SystemClock.uptimeMillis())?.let { volumeSends.trySend(it) }
-        volumeSettleJob?.cancel()
-        volumeSettleJob = viewModelScope.launch {
-            withTimeoutOrNull(VOLUME_SETTLE_MS) { reportedVolume.first { it != null && volumeSettled(it, level) } }
-            volumeOptimistic.value = null
-        }
+        val level = volumeOptimistic.value
+        volumeDragging.value = false
+        if (level == null) return
+        volumeStepper.retarget(level)
+        volumeWake.trySend(Unit)
+    }
+
+    /** −/+ or a volume key: the user took over, stop stepping and show the TV's level. */
+    private fun stopVolumeStepping() {
+        volumeStepper.cancel()
+        volumeDragging.value = false
+        volumeOptimistic.value = null
+        volumeWake.trySend(Unit)
     }
 
     fun togglePower() = send { if (power.value == PowerState.ON) it.turnOff() else it.turnOn() }
@@ -450,7 +509,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         source.value = null
         _artwork.value = null
         _apps.value = AppsState.Idle
-        volumeSettleJob?.cancel()
+        volumeStepper.cancel()
+        volumeStepper = VolumeStepper().also { it.onLevel(reportedVolume.value, SystemClock.uptimeMillis()) }
+        volumeDragging.value = false
         volumeOptimistic.value = null
         _npStatus.value = NowPlayingStatus.Unpaired
         _status.value = RemoteStatus.Connecting
@@ -469,6 +530,5 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         const val IDLE_CLOSE_MS = 15_000L
         const val AUTO_RETRY_DELAY_MS = 1_000L
         const val MAX_AUTO_RETRIES = 1
-        const val VOLUME_SETTLE_MS = 2_000L
     }
 }

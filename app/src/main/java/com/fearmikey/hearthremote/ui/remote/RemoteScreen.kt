@@ -154,6 +154,7 @@ fun RemoteScreen(
     val connected = status == RemoteStatus.Connected
     val volumeControl by vm.volumeControl.collectAsState()
     val volumeLevel by vm.volumeLevel.collectAsState()
+    val volumeLabelLevel by vm.volumeLabelLevel.collectAsState()
     // Unknown (null) counts as available: only a TV that said "no volume" greys the buttons out.
     val volumeUnavailable = connected && volumeControl == false
     val volumeEnabled = connected && !volumeUnavailable
@@ -355,10 +356,11 @@ fun RemoteScreen(
                 RemoteButton(Icons.Default.Apps, stringResource(R.string.remote_apps), { buzz(); vm.loadApps(); showApps = true }, enabled = connected)
                 RemoteButton(Icons.Default.Keyboard, stringResource(R.string.remote_keyboard), { buzz(); keyboardAuto = false; showKeyboard = true }, enabled = connected)
             }
-            // The TV reports its level: a slim slider under the buttons (−/+ still step it).
+            // The TV reports its level: a slim slider under the buttons. Dragging sends Volume −/+ presses
+            // until the TV reaches the picked level (HDMI-CEC TVs only take steps).
             val level = volumeLevel
             if (volumeEnabled && level != null) {
-                VolumeSlider(level = level, onDrag = vm::dragVolume, onRelease = vm::releaseVolume)
+                VolumeSlider(level = level, labelLevel = volumeLabelLevel ?: level, onDrag = vm::dragVolume, onRelease = vm::releaseVolume)
             }
             if (volumeUnavailable) {
                 Row(
@@ -405,10 +407,13 @@ fun RemoteScreen(
     }
 }
 
-/** TV volume slider with the level in percent; only shown while the TV reports its level. */
+/**
+ * TV volume slider with a percentage; only shown while the TV reports its level. [level] places the
+ * handle (the finger's or picked level while presses go out), [labelLevel] is the number shown.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VolumeSlider(level: Float, onDrag: (Float) -> Unit, onRelease: () -> Unit) {
+private fun VolumeSlider(level: Float, labelLevel: Float, onDrag: (Float) -> Unit, onRelease: () -> Unit) {
     val label = stringResource(R.string.remote_volume_level)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.AutoMirrored.Filled.VolumeUp, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -428,7 +433,7 @@ private fun VolumeSlider(level: Float, onDrag: (Float) -> Unit, onRelease: () ->
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = label },
         )
         Text(
-            stringResource(R.string.remote_volume_percent, volumePercent(level)),
+            stringResource(R.string.remote_volume_percent, volumePercent(labelLevel)),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,

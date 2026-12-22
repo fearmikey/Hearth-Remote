@@ -81,7 +81,12 @@ interface RemoteControl : Closeable {
      */
     val volumeLevel: StateFlow<Float?>
 
-    /** Sets the TV's volume to [level] (0..1, clamped). The resulting level arrives in [volumeLevel]. */
+    /**
+     * Asks the Apple TV to set the volume to [level] (0..1, clamped); the resulting level arrives in
+     * [volumeLevel]. The app's slider doesn't use this: with HDMI-CEC the Apple TV can only step the
+     * TV's volume, so SetVolume may be acknowledged while the TV doesn't follow. The slider sends
+     * [RemoteKey.VOLUME_UP]/[RemoteKey.VOLUME_DOWN] presses instead.
+     */
     suspend fun setVolume(level: Float)
 
     suspend fun press(key: RemoteKey, type: PressType = PressType.TAP)
