@@ -75,7 +75,7 @@ import com.fearmikey.hearthremote.ui.common.EmptyState
 import com.fearmikey.hearthremote.ui.common.IconBadge
 import com.fearmikey.hearthremote.ui.common.NudgeCard
 import com.fearmikey.hearthremote.ui.common.StatusChip
-import com.fearmikey.hearthremote.ui.setup.SetupGuideDialog
+import com.fearmikey.hearthremote.ui.setup.showSetupBanner
 import com.fearmikey.hearthremote.ui.setup.rememberLocalNetworkAccess
 import com.fearmikey.hearthremote.ui.theme.StatusColors
 import kotlinx.coroutines.delay
@@ -87,7 +87,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit, onSetupGuide: () -> Unit) {
     val container = LocalContext.current.appContainer
     val entries by container.entries.collectAsState()
     val settings by container.store.settings.collectAsState()
@@ -95,12 +95,11 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
     val access = rememberLocalNetworkAccess(onGranted = { container.discovery.restart() })
 
     // Android 17+: discovering without local network access opens the system's device picker
-    // instead, so discovery waits for the permission (asked in the setup guide).
+    // instead, so discovery waits for the permission (asked in the setup guide / onboarding).
     val canDiscover by rememberUpdatedState(access.granted)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (canDiscover) container.discovery.start() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { container.discovery.stop() }
 
-    var showGuide by rememberSaveable { mutableStateOf(false) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var refreshing by rememberSaveable { mutableStateOf(false) }
@@ -115,11 +114,6 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
             delay(SCAN_HINT_MS)
             scanHint = false
         }
-    }
-
-    // First run: the guide opens by itself once.
-    LaunchedEffect(settings.setupGuideShown) {
-        if (!settings.setupGuideShown) showGuide = true
     }
 
     Scaffold(
@@ -138,7 +132,7 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.setup_title)) },
                                 leadingIcon = { Icon(Icons.Default.Checklist, null) },
-                                onClick = { menu = false; showGuide = true },
+                                onClick = { menu = false; onSetupGuide() },
                             )
                         }
                     }
@@ -172,14 +166,14 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (access.required && !access.granted && settings.setupGuideShown && !settings.setupBannerDismissed) {
+                if (showSetupBanner(access.required, access.granted, settings.setupGuideShown, settings.setupBannerDismissed)) {
                     item(key = "setup") {
                         NudgeCard(
                             icon = Icons.Default.Lan,
                             title = stringResource(R.string.setup_banner_title),
                             text = stringResource(R.string.setup_banner_body),
                             actionLabel = stringResource(R.string.setup_banner_action),
-                            onAction = { showGuide = true },
+                            onAction = onSetupGuide,
                             onDismiss = { container.store.updateSettings { it.copy(setupBannerDismissed = true) } },
                         )
                     }
@@ -212,7 +206,7 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
                             title = stringResource(R.string.home_empty_title),
                             message = stringResource(R.string.home_empty_body),
                             action = {
-                                OutlinedButton(onClick = { showGuide = true }) { Text(stringResource(R.string.setup_title)) }
+                                OutlinedButton(onClick = onSetupGuide) { Text(stringResource(R.string.setup_title)) }
                             },
                         )
                     }
@@ -221,12 +215,6 @@ fun HomeScreen(onOpen: (TvEntry) -> Unit, onSettings: () -> Unit) {
         }
     }
 
-    if (showGuide) {
-        SetupGuideDialog(access) {
-            showGuide = false
-            if (!settings.setupGuideShown) container.store.updateSettings { it.copy(setupGuideShown = true) }
-        }
-    }
     if (showAdd) {
         AddByAddressDialog(
             onDismiss = { showAdd = false },

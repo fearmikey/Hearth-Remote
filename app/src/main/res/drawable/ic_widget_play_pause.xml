@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget button icon (Material shape, Apache-2.0); colored for the widget, no theme tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/widget_on_button"
+        android:pathData="M3,6L3,18L12,12zM14,6h2.5v12H14zM18.5,6H21v12h-2.5z" />
+</vector>

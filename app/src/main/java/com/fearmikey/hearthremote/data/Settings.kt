@@ -27,6 +27,8 @@ data class AppSettings(
     val volumeKeys: Boolean = true,
     /** Keep the phone screen on while the remote screen is open. */
     val keepScreenOn: Boolean = true,
+    /** Play/pause, skip and TV volume from a notification and the lock screen while a TV is connected. */
+    val notificationRemote: Boolean = true,
     val swipeMode: SwipeMode = SwipeMode.TOUCH,
     val touchSensitivity: TouchSensitivity = TouchSensitivity.MEDIUM,
     val padMode: PadMode = PadMode.TOUCHPAD,
@@ -60,6 +62,7 @@ object SettingsCodec {
     const val HAPTICS = P + "haptics"
     const val VOLUME_KEYS = P + "volume_keys"
     const val KEEP_ON = P + "keep_screen_on"
+    const val NOTIFICATION_REMOTE = P + "notification_remote"
     const val SWIPE = P + "swipe_mode"
     const val PAD = P + "pad_mode"
     const val TOUCH_SENS = P + "touch_sensitivity"
@@ -82,6 +85,7 @@ object SettingsCodec {
             haptics = bool(HAPTICS, d.haptics),
             volumeKeys = bool(VOLUME_KEYS, d.volumeKeys),
             keepScreenOn = bool(KEEP_ON, d.keepScreenOn),
+            notificationRemote = bool(NOTIFICATION_REMOTE, d.notificationRemote),
             swipeMode = enumOr(values[SWIPE], d.swipeMode),
             padMode = enumOr(values[PAD], d.padMode),
             touchSensitivity = enumOr(values[TOUCH_SENS], d.touchSensitivity),
@@ -103,6 +107,7 @@ object SettingsCodec {
         HAPTICS to s.haptics,
         VOLUME_KEYS to s.volumeKeys,
         KEEP_ON to s.keepScreenOn,
+        NOTIFICATION_REMOTE to s.notificationRemote,
         SWIPE to s.swipeMode.name,
         PAD to s.padMode.name,
         TOUCH_SENS to s.touchSensitivity.name,

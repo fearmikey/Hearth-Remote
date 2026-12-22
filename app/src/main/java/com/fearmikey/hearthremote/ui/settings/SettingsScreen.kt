@@ -39,6 +39,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -72,6 +73,7 @@ import com.fearmikey.hearthremote.ui.common.IconBadge
 import com.fearmikey.hearthremote.ui.common.SectionCard
 import com.fearmikey.hearthremote.ui.common.SettingSwitch
 import com.fearmikey.hearthremote.ui.common.TextInputDialog
+import com.fearmikey.hearthremote.ui.setup.rememberNotificationAccess
 import com.fearmikey.hearthremote.ui.theme.supportsDynamicColor
 import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewSettingsRow
 
@@ -89,6 +91,7 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
     }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
+    val notifications = rememberNotificationAccess()
 
     Scaffold(
         topBar = {
@@ -146,6 +149,25 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
                 }
                 SettingSwitch(stringResource(R.string.settings_keep_screen_on), stringResource(R.string.settings_keep_screen_on_desc), settings.keepScreenOn) { v ->
                     store.updateSettings { it.copy(keepScreenOn = v) }
+                }
+                SettingSwitch(
+                    stringResource(R.string.settings_notification_remote),
+                    stringResource(R.string.settings_notification_remote_desc),
+                    settings.notificationRemote,
+                ) { v ->
+                    store.updateSettings { it.copy(notificationRemote = v) }
+                    if (v && !notifications.granted) notifications.request()
+                }
+                if (settings.notificationRemote && !notifications.granted) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.settings_notification_remote_blocked),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = notifications.request) { Text(stringResource(R.string.settings_notification_remote_allow)) }
+                    }
                 }
                 Text(
                     stringResource(R.string.settings_swipe_mode),
