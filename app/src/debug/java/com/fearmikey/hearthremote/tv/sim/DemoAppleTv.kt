@@ -18,6 +18,7 @@ import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteControl
 import com.fearmikey.hearthremote.core.api.RemoteKey
 import com.fearmikey.hearthremote.core.api.TouchPhase
+import com.fearmikey.hearthremote.core.api.VolumeCapabilities
 import com.fearmikey.hearthremote.core.hap.HapCredentials
 import com.fearmikey.hearthremote.core.hap.PairingException
 import com.fearmikey.hearthremote.tv.Simulators
@@ -243,6 +244,8 @@ class DemoAppleTv : TvBackend {
         private val state = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
         override val connectionState: StateFlow<ConnectionState> = state.asStateFlow()
         override val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
+        /** The demo's level is real (it moves with −/+): absolute volume, so the slider shows at once. */
+        override val volumeCapabilities: StateFlow<VolumeCapabilities?> = MutableStateFlow(VolumeCapabilities.BOTH)
 
         override suspend fun artwork(widthPx: Int): ByteArray? {
             val hue = playlist[index].hue

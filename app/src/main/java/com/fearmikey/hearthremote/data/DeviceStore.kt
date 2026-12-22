@@ -2,6 +2,7 @@ package com.fearmikey.hearthremote.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.fearmikey.hearthremote.remote.VolumeMark
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,15 +37,16 @@ class DeviceStore(context: Context) {
 
     /** Removes the device and both credential sets. */
     fun forget(id: String) {
-        prefs.edit { remove(DeviceCodec.key(id)); remove(volumeStaticKey(id)) }
+        prefs.edit { remove(DeviceCodec.key(id)); remove(volumeMarkKey(id)) }
         _devices.update { list -> list.filterNot { it.id == id } }
     }
 
-    /** True when this TV's reported volume level was seen not to move (HDMI-CEC): no slider. */
-    fun isVolumeStatic(id: String): Boolean = prefs.getBoolean(volumeStaticKey(id), false)
+    /** What is known about this TV's reported volume level (decides whether the slider shows). */
+    fun volumeMark(id: String): VolumeMark = decodeVolumeMark(prefs.getString(volumeMarkKey(id), null))
 
-    fun setVolumeStatic(id: String, static: Boolean) {
-        prefs.edit { if (static) putBoolean(volumeStaticKey(id), true) else remove(volumeStaticKey(id)) }
+    fun setVolumeMark(id: String, mark: VolumeMark) {
+        val value = encodeVolumeMark(mark)
+        prefs.edit { if (value != null) putString(volumeMarkKey(id), value) else remove(volumeMarkKey(id)) }
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -61,5 +63,10 @@ class DeviceStore(context: Context) {
     }
 }
 
-/** Per-TV mark that its reported volume level doesn't move (see VolumeStaticDetector); not a `device:` key. */
-internal fun volumeStaticKey(id: String) = "volume_static:$id"
+/** Per-TV [VolumeMark] (live / static_announced / static_seen; absent = unknown); not a `device:` key. */
+internal fun volumeMarkKey(id: String) = "volume_mark:$id"
+
+internal fun encodeVolumeMark(mark: VolumeMark): String? = if (mark == VolumeMark.UNKNOWN) null else mark.name.lowercase()
+
+internal fun decodeVolumeMark(value: String?): VolumeMark =
+    VolumeMark.entries.firstOrNull { it != VolumeMark.UNKNOWN && it.name.lowercase() == value } ?: VolumeMark.UNKNOWN

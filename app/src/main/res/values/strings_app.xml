@@ -101,7 +101,6 @@
     <string name="remote_switch_current">Current TV</string>
     <string name="remote_volume_level">TV volume</string>
     <string name="remote_volume_percent">%1$d%%</string>
-    <string name="remote_volume_static">This TV doesn’t report its volume level, so the slider is hidden. Volume − and + still work.</string>
 
     <!-- Now playing -->
     <string name="np_nothing">Nothing playing</string>

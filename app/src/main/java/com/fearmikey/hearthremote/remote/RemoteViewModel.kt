@@ -19,6 +19,7 @@ import com.fearmikey.hearthremote.core.api.PowerState
 import com.fearmikey.hearthremote.core.api.PressType
 import com.fearmikey.hearthremote.core.api.RemoteControl
 import com.fearmikey.hearthremote.core.api.RemoteKey
+import com.fearmikey.hearthremote.core.api.VolumeCapabilities
 import com.fearmikey.hearthremote.core.hap.HapCredentials
 import com.fearmikey.hearthremote.tv.CoreError
 import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
@@ -105,32 +106,31 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private val volumeOptimistic = MutableStateFlow<Float?>(null)
     private val volumeDragging = MutableStateFlow(false)
     /**
-     * This TV's reported level doesn't move when the volume changes (HDMI-CEC: the Apple TV reports
-     * a fixed level). Remembered per TV in DeviceStore; see VolumeStaticDetector.
+     * What is known about this TV's reported level (moves / announced relative-only / seen not to
+     * move), remembered per TV in DeviceStore; see volumeSliderAllowed and VolumeStaticDetector.
      */
-    private val volumeStatic = MutableStateFlow(false)
-    /** The reported level the UI may show: none while it is known to be static. */
-    private val usableVolume: StateFlow<Float?> = combine(reportedVolume, volumeStatic) { level, static -> if (static) null else level }
+    private val volumeMark = MutableStateFlow(VolumeMark.UNKNOWN)
+    /** Volume capabilities the TV announced over the AirPlay now-playing link; null while unknown. */
+    private val volumeCapabilities: StateFlow<VolumeCapabilities?> = source.flatMapLatest { it?.volumeCapabilities ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** The reported level the UI may show: none until the level is known to be real (see volumeSliderAllowed). */
+    private val usableVolume: StateFlow<Float?> = combine(reportedVolume, volumeCapabilities, volumeMark) { level, caps, mark ->
+        if (volumeSliderAllowed(caps, mark)) level else null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /**
      * Volume slider level 0..1: the TV's reported level, or the optimistic one while dragging and
-     * stepping. Null when the TV doesn't report a level, or reports one that never moves: no
-     * slider, the remote looks as before.
+     * stepping. Null when the TV doesn't report a level, or one not known to be real (HDMI-CEC TVs
+     * report a fixed one): no slider, the remote looks as before.
      */
     val volumeLevel: StateFlow<Float?> = combine(usableVolume, volumeOptimistic, ::shownVolume)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /** The slider's percentage: the finger's level while dragging, otherwise the TV's real level. */
     val volumeLabelLevel: StateFlow<Float?> = combine(usableVolume, volumeOptimistic, volumeDragging, ::volumeLabel)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private val _volumeHidden = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    /** One event when the slider was just hidden because the TV's level turned out to be static (once per TV and app run). */
-    val volumeHidden: SharedFlow<Unit> = _volumeHidden.asSharedFlow()
     private var volumeStaticDetector = VolumeStaticDetector()
     private var volumeStaticCheck: Job? = null
     /** The remote whose levels the detector saw last (a new session starts with a baseline). */
     private var volumeLevelSource: RemoteControl? = null
-    /** TVs whose hidden-slider snackbar was shown in this app run (once is enough). */
-    private val volumeHiddenNoticed = mutableSetOf<String>()
     /**
      * Steps the TV to the slider's level with Volume Up/Down presses (see VolumeStepper for why not
      * SetVolume). One per session: the learned step size resets with the connection.
@@ -196,9 +196,13 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                     volumeLevelSource = rc
                     volumeStaticDetector.newSession()
                 }
-                applyVolumeStatic(volumeStaticDetector.onLevel(it))
+                applyVolumeChange(volumeStaticDetector.onLevel(it))
                 volumeWake.trySend(Unit)
             }
+        }
+        // The TV announced its volume capabilities (AirPlay link): remember them for this TV.
+        viewModelScope.launch {
+            volumeCapabilities.collect { caps -> setVolumeMark(volumeMarkAfter(volumeMark.value, caps)) }
         }
         viewModelScope.launch {
             var idle = true
@@ -334,9 +338,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
         _status.value = RemoteStatus.Connecting
         suspended = false
-        val static = container.store.isVolumeStatic(id)
-        volumeStatic.value = static
-        volumeStaticDetector = VolumeStaticDetector(static)
+        val mark = container.store.volumeMark(id)
+        volumeMark.value = mark
+        volumeStaticDetector = VolumeStaticDetector(mark == VolumeMark.STATIC_SEEN)
         sessionJob = viewModelScope.launch {
             val backend = backendFor(entry.host)
             val rc = try {
@@ -436,28 +440,23 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         volumeStaticCheck?.cancel()
         volumeStaticCheck = viewModelScope.launch {
             delay(at - SystemClock.uptimeMillis())
-            if (detector === volumeStaticDetector) applyVolumeStatic(detector.check(SystemClock.uptimeMillis()))
+            if (detector === volumeStaticDetector) applyVolumeChange(detector.check(SystemClock.uptimeMillis()))
         }
     }
 
-    /** Persists a static mark (hiding the slider at once, stepping stops) or its removal. */
-    private fun applyVolumeStatic(change: VolumeStaticDetector.Change?) {
+    /** The level was seen moving (slider may appear) or not following presses (hidden quietly). */
+    private fun applyVolumeChange(change: VolumeStaticDetector.Change?) {
+        setVolumeMark(volumeMarkAfter(volumeMark.value, change, volumeCapabilities.value))
+    }
+
+    /** Persists this TV's volume mark; if the slider can no longer show, stepping stops. */
+    private fun setVolumeMark(mark: VolumeMark) {
         val id = deviceId ?: return
-        when (change) {
-            null -> return
-            VolumeStaticDetector.Change.MARK -> {
-                android.util.Log.d("HearthRemote", "volume level static: hiding the slider")
-                container.store.setVolumeStatic(id, true)
-                volumeStatic.value = true
-                stopVolumeStepping()
-                if (volumeHiddenNoticed.add(id)) _volumeHidden.tryEmit(Unit)
-            }
-            VolumeStaticDetector.Change.CLEAR -> {
-                android.util.Log.d("HearthRemote", "volume level moved: showing the slider again")
-                container.store.setVolumeStatic(id, false)
-                volumeStatic.value = false
-            }
-        }
+        if (mark == volumeMark.value) return
+        android.util.Log.d("HearthRemote", "volume mark ${volumeMark.value} -> $mark")
+        container.store.setVolumeMark(id, mark)
+        volumeMark.value = mark
+        if (!volumeSliderAllowed(volumeCapabilities.value, mark)) stopVolumeStepping()
     }
 
     fun media(command: MediaCommand) = send { it.media(command) }
@@ -482,7 +481,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
      * finger is still down and follow it; the stepper limits their rate).
      */
     fun dragVolume(level: Float) {
-        if (volumeStatic.value) return
+        if (!volumeSliderAllowed(volumeCapabilities.value, volumeMark.value)) return
         if (!volumeDragging.value) {
             volumeDragging.value = true
             volumeStepper.newGesture()
@@ -579,7 +578,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         volumeStaticCheck?.cancel()
         volumeStaticCheck = null
         volumeStaticDetector = VolumeStaticDetector()
-        volumeStatic.value = false
+        volumeMark.value = VolumeMark.UNKNOWN
         volumeDragging.value = false
         volumeOptimistic.value = null
         _npStatus.value = NowPlayingStatus.Unpaired

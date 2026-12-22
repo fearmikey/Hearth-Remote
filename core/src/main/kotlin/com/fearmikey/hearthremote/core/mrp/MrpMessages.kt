@@ -1,5 +1,6 @@
 package com.fearmikey.hearthremote.core.mrp
 
+import com.fearmikey.hearthremote.core.api.VolumeCapabilities
 import java.util.UUID
 
 /**
@@ -9,7 +10,8 @@ import java.util.UUID
  * PlaybackQueue, ContentItem, ContentItemMetadata, PlayerPath, NowPlayingClient, NowPlayingPlayer,
  * SetNowPlayingClient/PlayerMessage, UpdateContentItemMessage, UpdateClientMessage,
  * RemoveClient/PlayerMessage, PlaybackQueueRequestMessage, SendCommandMessage, CommandOptions,
- * SendCommandResultMessage. Message contents mirror pyatv/protocols/mrp/messages.py.
+ * SendCommandResultMessage, VolumeControlAvailabilityMessage, VolumeControlCapabilitiesDidChangeMessage.
+ * Message contents mirror pyatv/protocols/mrp/messages.py.
  */
 object Mrp {
     // ProtocolMessage.Type
@@ -18,6 +20,7 @@ object Mrp {
     const val SET_STATE = 4
     const val DEVICE_INFO = 15
     const val CLIENT_UPDATES_CONFIG = 16
+    const val VOLUME_CONTROL_AVAILABILITY = 17
     const val PLAYBACK_QUEUE_REQUEST = 32
     const val SET_CONNECTION_STATE = 38
     const val SET_NOW_PLAYING_CLIENT = 46
@@ -26,6 +29,7 @@ object Mrp {
     const val REMOVE_PLAYER = 54
     const val UPDATE_CLIENT = 55
     const val UPDATE_CONTENT_ITEM = 56
+    const val VOLUME_CONTROL_CAPABILITIES_DID_CHANGE = 64
 
     // ProtocolMessage fields
     const val F_TYPE = 1
@@ -39,6 +43,7 @@ object Mrp {
     const val EXT_SET_STATE = 9
     const val EXT_DEVICE_INFO = 20
     const val EXT_CLIENT_UPDATES_CONFIG = 21
+    const val EXT_VOLUME_CONTROL_AVAILABILITY = 22
     const val EXT_PLAYBACK_QUEUE_REQUEST = 37
     const val EXT_SET_CONNECTION_STATE = 42
     const val EXT_SET_NOW_PLAYING_CLIENT = 50
@@ -47,6 +52,7 @@ object Mrp {
     const val EXT_REMOVE_PLAYER = 58
     const val EXT_UPDATE_CLIENT = 59
     const val EXT_UPDATE_CONTENT_ITEM = 60
+    const val EXT_VOLUME_CONTROL_CAPABILITIES_DID_CHANGE = 68
 
     /** Command enum value from CommandInfo.proto. */
     const val COMMAND_SEEK_TO_PLAYBACK_POSITION = 45
@@ -265,4 +271,45 @@ class UpdateContentItemInfo(val items: List<ContentItemInfo>, val playerPath: Pl
         fun from(m: ProtoMessage): UpdateContentItemInfo =
             UpdateContentItemInfo(m.messages(1).map { ContentItemInfo.from(it) }, PlayerPathInfo.from(m.message(2)))
     }
+}
+
+/**
+ * The TV's own output-device id from its DEVICE_INFO reply: clusterID (35) or else deviceUID (19),
+ * like pyatv's MrpAudio.device_uid. Volume messages for other output devices carry other ids.
+ */
+fun deviceUidFromDeviceInfo(m: ProtoMessage?): String? =
+    m?.string(35)?.takeIf { it.isNotEmpty() } ?: m?.string(19)?.takeIf { it.isNotEmpty() }
+
+/**
+ * VolumeControlAvailabilityMessage: volumeControlAvailable = 1, volumeCapabilities = 2
+ * (VolumeCapabilities.Enum None/Relative/Absolute/Both = 0..3; proto2 default None).
+ * Unavailable volume control counts as NONE, like pyatv's MrpAudio treats it. An unknown enum value
+ * gives null (don't guess).
+ */
+fun volumeCapabilitiesFrom(m: ProtoMessage?): VolumeCapabilities? {
+    if (m == null) return null
+    if (m.bool(1) == false) return VolumeCapabilities.NONE
+    return when (m.int(2) ?: 0) {
+        0 -> VolumeCapabilities.NONE
+        1 -> VolumeCapabilities.RELATIVE
+        2 -> VolumeCapabilities.ABSOLUTE
+        3 -> VolumeCapabilities.BOTH
+        else -> null
+    }
+}
+
+/**
+ * Volume capabilities carried by [msg], or null when it isn't a volume-capabilities message, or is
+ * one for another output device. VOLUME_CONTROL_AVAILABILITY (17) applies to the TV itself;
+ * VOLUME_CONTROL_CAPABILITIES_DID_CHANGE (64: capabilities = 1, outputDeviceUID = 4) is only taken
+ * when its outputDeviceUID is the TV's [deviceUid] (pyatv's check), or when either id is unknown.
+ */
+fun volumeCapabilitiesFrom(msg: MrpMessage, deviceUid: String?): VolumeCapabilities? = when (msg.type) {
+    Mrp.VOLUME_CONTROL_AVAILABILITY -> volumeCapabilitiesFrom(msg.inner(Mrp.EXT_VOLUME_CONTROL_AVAILABILITY))
+    Mrp.VOLUME_CONTROL_CAPABILITIES_DID_CHANGE -> {
+        val inner = msg.inner(Mrp.EXT_VOLUME_CONTROL_CAPABILITIES_DID_CHANGE)
+        val output = inner?.string(4)?.takeIf { it.isNotEmpty() }
+        if (output != null && deviceUid != null && output != deviceUid) null else volumeCapabilitiesFrom(inner?.message(1))
+    }
+    else -> null
 }

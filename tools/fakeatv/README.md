@@ -34,8 +34,12 @@ env -u PYTHONPATH ../venv/bin/python /path/to/HearthRemote/tools/fakeatv/fake_ai
 
 Options: `--host`, `--port` (18950), `--control-port` (port + 1), `--channel-ports 18960-18999`,
 `--pin 2271`, `--title`, `--artist`, `--album`, `--app-bundle`, `--app-name`, `--duration`, `--position`,
-`--state playing|paused|stopped|loading`, `--artwork red|green|blue|yellow|none`, `--debug` (pyatv debug
-logging with decoded protobufs). Stop it with Ctrl-C or `kill <pid>`.
+`--state playing|paused|stopped|loading`, `--artwork red|green|blue|yellow|none`,
+`--volume-capabilities off|none|relative|absolute|both` (default `off`: not sent; otherwise a
+VolumeControlAvailability and a VolumeControlCapabilitiesDidChange message for the TV's own output device
+follow CLIENT_UPDATES_CONFIG, as pyatv's fake MRP device sends them; `relative` is what an HDMI-CEC
+setup is expected to announce), `--debug` (pyatv debug logging with decoded protobufs). Stop it with
+Ctrl-C or `kill <pid>`.
 
 ## Control port
 

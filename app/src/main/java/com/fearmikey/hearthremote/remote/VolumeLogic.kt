@@ -1,5 +1,6 @@
 package com.fearmikey.hearthremote.remote
 
+import com.fearmikey.hearthremote.core.api.VolumeCapabilities
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -222,29 +223,29 @@ class VolumeStepper(
 }
 
 /**
- * Notices a TV whose reported volume level never moves, so the slider can be hidden.
+ * Watches whether the TV's reported volume level follows the volume presses.
  *
  * On a real Apple TV that controls the TV's volume over HDMI-CEC, Volume −/+ presses changed the
  * TV's real volume, but the level the Apple TV reported stayed at 48 % the whole time: CEC has no
  * absolute volume, so the Apple TV reports a fixed, made-up level. A slider (and a percentage)
  * would only show a number that means nothing there, and stepping toward it can't work.
  *
- * Rule: [minPresses] acknowledged presses in a row in the same direction ([onPress]) with no level
- * change by [settleMs] after the last one ([checkAt], [check]) mark the level as static, unless the
- * level was already at the end the presses push toward (0 % for −, 100 % for +). Any later level
- * change between two reports of one session ([onLevel]) clears the mark (the user switched the
- * Apple TV to a speaker or TV that reports its level). The first report of a session is only a
- * baseline. Pure, time passed in; the caller persists [Change.MARK] / [Change.CLEAR] per TV and
- * passes the stored mark as [initiallyStatic] on the next connect.
+ * [Change.MOVED]: the level changed between two reports of one session ([onLevel]); that is the
+ * proof that the level is real (the slider may show). The first report of a session is only a
+ * baseline. [Change.MARK]: [minPresses] acknowledged presses in a row in the same direction
+ * ([onPress]) with no level change by [settleMs] after the last one ([checkAt], [check]), unless
+ * the level was already at the end the presses push toward (0 % for −, 100 % for +). Pure, time
+ * passed in; the caller turns the changes into a per-TV [VolumeMark] ([volumeMarkAfter]) and passes
+ * a stored static mark as [initiallyStatic] on the next connect.
  */
 class VolumeStaticDetector(
     initiallyStatic: Boolean = false,
     private val settleMs: Long = 1_500,
     private val minPresses: Int = 2,
 ) {
-    enum class Change { MARK, CLEAR }
+    enum class Change { MARK, MOVED }
 
-    /** True while the TV's reported level is believed to be fixed (hide the slider). */
+    /** True while the TV's reported level is believed to be fixed (presses don't move it). */
     var static: Boolean = initiallyStatic
         private set
 
@@ -260,7 +261,7 @@ class VolumeStaticDetector(
         resetRun()
     }
 
-    /** The TV reported [reported] (null: no level); returns [Change.CLEAR] when a static mark is disproved. */
+    /** The TV reported [reported] (null: no level); returns [Change.MOVED] when it differs from the last report. */
     fun onLevel(reported: Float?): Change? {
         val prev = level
         level = reported
@@ -270,9 +271,8 @@ class VolumeStaticDetector(
         }
         if (abs(reported - prev) <= VolumeStepper.MIN_OBSERVABLE) return null
         resetRun()
-        if (!static) return null
         static = false
-        return Change.CLEAR
+        return Change.MOVED
     }
 
     /** A Volume Up/Down press (button, phone key or slider step) was acknowledged at [nowMs]. */
@@ -313,6 +313,56 @@ class VolumeStaticDetector(
         runCount = 0
         lastPressAt = Long.MIN_VALUE
     }
+}
+
+/**
+ * What the app remembers per TV about the level it reports (DeviceStore), so the slider can only
+ * ever appear, never show up and then vanish.
+ */
+enum class VolumeMark {
+    /** Nothing known yet: no slider until the TV announces absolute volume or the level is seen moving. */
+    UNKNOWN,
+
+    /** The level was seen moving, or the TV announced absolute volume over AirPlay: slider. */
+    LIVE,
+
+    /** The TV announced relative-only (or no) volume over AirPlay (HDMI-CEC): no slider. */
+    STATIC_ANNOUNCED,
+
+    /** Volume presses were seen not to move the reported level ([VolumeStaticDetector]): no slider. */
+    STATIC_SEEN,
+}
+
+/**
+ * May the slider show (when the TV also reports a level)? [caps] is what the TV announced over the
+ * AirPlay now-playing link in this session (null: no AirPlay pairing, or not announced).
+ * RELATIVE/NONE: never. ABSOLUTE/BOTH: yes, unless this TV's level was seen not to follow presses.
+ * Unknown: only once the level was seen moving ([VolumeMark.LIVE]); by default hidden.
+ */
+fun volumeSliderAllowed(caps: VolumeCapabilities?, mark: VolumeMark): Boolean = when (caps) {
+    VolumeCapabilities.RELATIVE, VolumeCapabilities.NONE -> false
+    VolumeCapabilities.ABSOLUTE, VolumeCapabilities.BOTH -> mark != VolumeMark.STATIC_SEEN
+    null -> mark == VolumeMark.LIVE
+}
+
+/** The TV announced [caps]: the new mark (a seen-static mark wins; it is cleared only by a moving level). */
+fun volumeMarkAfter(mark: VolumeMark, caps: VolumeCapabilities?): VolumeMark = when {
+    caps == null || mark == VolumeMark.STATIC_SEEN -> mark
+    caps == VolumeCapabilities.ABSOLUTE || caps == VolumeCapabilities.BOTH -> VolumeMark.LIVE
+    else -> VolumeMark.STATIC_ANNOUNCED
+}
+
+/**
+ * The detector reported [change] while the TV's announced capabilities are [caps]: the new mark.
+ * MARK always records the static level. MOVED makes the TV live, except while it announces
+ * relative-only volume (then the next connect would show the slider and hide it again once the
+ * announcement arrives).
+ */
+fun volumeMarkAfter(mark: VolumeMark, change: VolumeStaticDetector.Change?, caps: VolumeCapabilities?): VolumeMark = when (change) {
+    null -> mark
+    VolumeStaticDetector.Change.MARK -> VolumeMark.STATIC_SEEN
+    VolumeStaticDetector.Change.MOVED ->
+        if (caps == VolumeCapabilities.RELATIVE || caps == VolumeCapabilities.NONE) mark else VolumeMark.LIVE
 }
 
 /**

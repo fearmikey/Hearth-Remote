@@ -1,7 +1,9 @@
 package com.fearmikey.hearthremote.core.api
 
 import com.fearmikey.hearthremote.core.hap.HapCredentials
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.Closeable
 
 // Public API of :core used by the Android app. Protocol code lives in companion/ (remote control,
@@ -78,6 +80,10 @@ interface RemoteControl : Closeable {
      * event says volume control is available (the TV sends one after each volume change) and after a
      * volume key press. Null while unknown, when volume control isn't available, or when the TV
      * doesn't answer GetVolume (not every setup may), so the app can fall back silently.
+     * With HDMI-CEC the Apple TV reports a fixed, made-up level (seen: 48 % whatever the TV's real
+     * volume); [NowPlayingSource.volumeCapabilities] RELATIVE should say so up front (not yet
+     * confirmed on a real TV), if the now-playing link is paired. Don't show this level as real
+     * until it is known to be (see the app's volumeSliderAllowed).
      */
     val volumeLevel: StateFlow<Float?>
 
@@ -130,15 +136,33 @@ data class NowPlaying(
     val artworkId: String? = null,
 )
 
+/**
+ * How the Apple TV can change the volume of its current audio output, as it announces it over the
+ * media-remote tunnel (MRP VolumeCapabilities: None/Relative/Absolute/Both).
+ * [RELATIVE]: only steps (Volume −/+), typical for a TV controlled over HDMI-CEC; a reported level
+ * is then not a real one. [ABSOLUTE]/[BOTH]: the output has a real level that can be set.
+ */
+enum class VolumeCapabilities { NONE, RELATIVE, ABSOLUTE, BOTH }
+
 /** Now-playing info over the AirPlay 2 media-remote tunnel (port from _airplay._tcp, usually 7000). */
 interface NowPlayingSource : Closeable {
     val connectionState: StateFlow<ConnectionState>
     val nowPlaying: StateFlow<NowPlaying?>
 
+    /**
+     * The volume capabilities the Apple TV announced for its current output (pushed after the
+     * session starts and again when the output changes), or null while unknown (not sent yet, or
+     * never). NONE also covers "volume control not available". The default is always null, for
+     * sources that can't tell.
+     */
+    val volumeCapabilities: StateFlow<VolumeCapabilities?> get() = UnknownVolumeCapabilities
+
     /** Current item's artwork as encoded image bytes (JPEG/PNG), or null. */
     suspend fun artwork(widthPx: Int): ByteArray?
     suspend fun seek(positionSec: Double)
 }
+
+private val UnknownVolumeCapabilities: StateFlow<VolumeCapabilities?> = MutableStateFlow<VolumeCapabilities?>(null).asStateFlow()
 
 /**
  * Factories the app calls. Each body is owned by one protocol package; see AGENTS.md.

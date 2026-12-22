@@ -124,6 +124,27 @@ neg.location = -5
 neg.artworkWidth = -1.0
 out("pb_negative_location", neg.SerializeToString())
 
+# Volume capabilities, as pyatv's fake MRP device sends them (tests/fake_device/mrp.py volume_control)
+va = fixed(messages.create(protobuf.VOLUME_CONTROL_AVAILABILITY_MESSAGE))
+protobuf.extract_inner(va).volumeControlAvailable = True
+protobuf.extract_inner(va).volumeCapabilities = protobuf.VolumeCapabilities.Relative
+out("pb_volume_availability_relative", va.SerializeToString())
+vc = fixed(messages.create(protobuf.VOLUME_CONTROL_CAPABILITIES_DID_CHANGE_MESSAGE))
+vci = protobuf.extract_inner(vc)
+vci.capabilities.volumeControlAvailable = True
+vci.capabilities.volumeCapabilities = protobuf.VolumeCapabilities.Absolute
+vci.outputDeviceUID = "OUT-1"
+out("pb_volume_capabilities_changed_absolute", vc.SerializeToString())
+vn = fixed(messages.create(protobuf.VOLUME_CONTROL_AVAILABILITY_MESSAGE))
+protobuf.extract_inner(vn).volumeControlAvailable = False
+out("pb_volume_availability_unavailable", vn.SerializeToString())
+di = fixed(messages.create(protobuf.DEVICE_INFO_MESSAGE, identifier="REQ-1"))
+protobuf.extract_inner(di).uniqueIdentifier = "TV-ID"
+protobuf.extract_inner(di).name = "Living Room"
+protobuf.extract_inner(di).deviceUID = "DEV-UID"
+protobuf.extract_inner(di).clusterID = "CLUSTER-1"
+out("pb_device_info_reply_cluster", di.SerializeToString())
+
 # --- binary plists ---
 event_setup = {
     "isRemoteControlOnly": True,
