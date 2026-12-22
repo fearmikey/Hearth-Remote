@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- All traffic stays on the local network: mDNS discovery, the Companion link and AirPlay 2. -->
+    <!-- Local network: mDNS discovery, the Companion link and AirPlay 2. Internet only for the off-by-default
+         "Show app icons" setting (itunes.apple.com lookup, *.mzstatic.com images). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 17+: local network access is a runtime permission (NEARBY_DEVICES group). -->
@@ -58,6 +59,31 @@
             android:name=".outside.RemoteSessionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- Quick Settings tile: opens the remote of the last used TV. -->
+        <service
+            android:name=".outside.RemoteTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notif_remote"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home-screen widget: last used TV, Volume -/+ and Play/Pause. -->
+        <receiver
+            android:name=".outside.RemoteWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/remote_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

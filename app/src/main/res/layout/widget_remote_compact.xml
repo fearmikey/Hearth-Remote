@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget, 2 cells: TV name above the three buttons. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingHorizontal="6dp"
+    android:paddingVertical="4dp">
+
+    <TextView
+        android:id="@+id/widget_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_label"
+        android:textColor="@color/widget_on_background"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/widget_volume_down"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginHorizontal="3dp"
+            android:background="@drawable/widget_button"
+            android:contentDescription="@null"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_volume_down" />
+        <ImageButton
+            android:id="@+id/widget_play_pause"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginHorizontal="3dp"
+            android:background="@drawable/widget_button"
+            android:contentDescription="@null"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_play_pause" />
+        <ImageButton
+            android:id="@+id/widget_volume_up"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginHorizontal="3dp"
+            android:background="@drawable/widget_button"
+            android:contentDescription="@null"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_volume_up" />
+    </LinearLayout>
+</LinearLayout>

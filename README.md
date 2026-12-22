@@ -16,7 +16,7 @@ Download the APK from [Releases](https://github.com/fearmikey/Hearth-Remote/rele
 - Now playing with artwork, progress and a scrubber (needs AirPlay turned on on the TV: Settings → AirPlay and HomeKit)
 - Phone volume keys control the TV while the remote is open (optional), haptic feedback, keep screen on
 - Light, dark and pure black themes, Material You colors on Android 12+
-- Local network only: no account, no cloud, no tracking; pairing keys stay on the phone and are excluded from backups
+- Local network only: no account, no cloud, no tracking; pairing keys stay on the phone and are excluded from backups. The one exception is opt-in: if you turn on Settings → Apps → Show app icons, the app looks up icons for your TV's apps on Apple's App Store servers (itunes.apple.com), which see your IP address and the app ids being looked up
 
 Not affiliated with or endorsed by Apple. Apple TV is a trademark of Apple Inc.
 

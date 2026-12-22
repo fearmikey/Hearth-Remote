@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget colors. Ember palette (dark). -->
+<resources>
+    <color name="widget_background">#FF281D19</color>
+    <color name="widget_on_background">#FFF2DFD7</color>
+    <color name="widget_button">#FF6B3D26</color>
+    <color name="widget_on_button">#FFFFDBCB</color>
+</resources>

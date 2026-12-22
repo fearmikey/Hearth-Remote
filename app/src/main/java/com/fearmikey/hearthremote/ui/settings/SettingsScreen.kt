@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DarkMode
@@ -58,6 +59,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fearmikey.hearthremote.R
 import com.fearmikey.hearthremote.appContainer
+import com.fearmikey.hearthremote.apps.AppIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.fearmikey.hearthremote.data.SavedDevice
 import com.fearmikey.hearthremote.data.SwipeMode
 import com.fearmikey.hearthremote.data.TouchSensitivity
@@ -71,6 +75,7 @@ import com.fearmikey.hearthremote.ui.common.SettingSwitch
 import com.fearmikey.hearthremote.ui.common.TextInputDialog
 import com.fearmikey.hearthremote.ui.setup.rememberNotificationAccess
 import com.fearmikey.hearthremote.ui.theme.supportsDynamicColor
+import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewSettingsRow
 
 const val SOURCE_URL = "https://github.com/fearmikey/Hearth-Remote"
 
@@ -219,6 +224,14 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
                 }
             }
 
+            SectionCard(stringResource(R.string.settings_apps), icon = Icons.Default.Apps) {
+                SettingSwitch(stringResource(R.string.settings_app_icons), stringResource(R.string.settings_app_icons_desc), settings.appIcons) { v ->
+                    store.updateSettings { it.copy(appIcons = v) }
+                    // Off: forget everything that was downloaded.
+                    if (!v) context.appContainer.appScope.launch(Dispatchers.IO) { AppIcons.clear(context) }
+                }
+            }
+
             SectionCard(stringResource(R.string.settings_devices), icon = Icons.Default.Tv) {
                 if (devices.isEmpty()) {
                     Text(stringResource(R.string.settings_no_devices), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -245,6 +258,7 @@ fun SettingsScreen(onBack: () -> Unit, onPairNowPlaying: (String) -> Unit) {
             SectionCard(stringResource(R.string.settings_about), icon = Icons.Default.Info) {
                 val uri = LocalUriHandler.current
                 Text(stringResource(R.string.settings_about_version, version), style = MaterialTheme.typography.titleSmall)
+                WhatsNewSettingsRow(version)
                 Text(
                     stringResource(R.string.settings_about_text),
                     style = MaterialTheme.typography.bodyMedium,

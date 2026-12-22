@@ -33,11 +33,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.hearthremote.appContainer
 import com.fearmikey.hearthremote.pairing.PairingViewModel
 import com.fearmikey.hearthremote.remote.RemoteViewModel
+import com.fearmikey.hearthremote.remote.SwitchAction
 import com.fearmikey.hearthremote.ui.home.HomeScreen
 import com.fearmikey.hearthremote.ui.pairing.PairingScreen
 import com.fearmikey.hearthremote.ui.remote.RemoteScreen
 import com.fearmikey.hearthremote.ui.settings.SettingsScreen
 import com.fearmikey.hearthremote.ui.setup.OnboardingScreen
+import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewHost
 
 /** Routes of the tiny back stack: "home", "settings", "setup", "pair:<id>", "pairnp:<id>", "remote:<id>". */
 private object Routes {
@@ -156,9 +158,14 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
                             }
                             route.startsWith(Routes.REMOTE) -> {
                                 val id = route.removePrefix(Routes.REMOTE)
-                                // Leaving the remote closes its session; the activity going away doesn't
-                                // (the session manager closes it later, or the notification keeps it).
-                                ResetOnLeave(activity) { if (activity?.isFinishing != true && activity?.isDestroyed != true) remoteVm.close() }
+                                // Leaving the remote closes its session, but only if it is still this screen's
+                                // (a TV switch replaces this route while the new TV's session is already open)
+                                // and not because the activity is going away (the session manager closes it
+                                // later, or the notification keeps it).
+                                ResetOnLeave(activity) {
+                                    val mine = remoteVm.deviceId == null || remoteVm.deviceId == id
+                                    if (mine && activity?.isFinishing != true && activity?.isDestroyed != true) remoteVm.close()
+                                }
                                 RemoteScreen(
                                     vm = remoteVm,
                                     deviceId = id,
@@ -166,6 +173,14 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
                                     onPair = { replaceTop(Routes.PAIR + id) },
                                     onPairNowPlaying = { push(Routes.PAIR_NOW_PLAYING + id) },
                                     onSettings = { push(Routes.SETTINGS) },
+                                    // Quick TV switch: replace this remote, so Back still goes home.
+                                    onSwitch = { action ->
+                                        when (action) {
+                                            is SwitchAction.OpenRemote -> replaceTop(Routes.REMOTE + action.id)
+                                            is SwitchAction.Pair -> replaceTop(Routes.PAIR + action.id)
+                                            SwitchAction.Stay -> Unit
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -174,6 +189,8 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
             }
         }
     }
+    // "What's new" after an update: over the home screen only, once.
+    WhatsNewHost(onHome = top == Routes.HOME)
 }
 
 /** Runs [onLeave] when the screen leaves composition for real (not on an activity recreation). */

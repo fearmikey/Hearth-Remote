@@ -10,6 +10,7 @@ import com.fearmikey.hearthremote.core.api.TouchPhase
 import com.fearmikey.hearthremote.core.hap.HapCredentials
 import com.fearmikey.hearthremote.core.hap.PairingException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -172,6 +173,26 @@ class CompanionFakeDeviceE2ETest {
             } catch (_: CompanionException) {
             }
             expectLog("Received OPACK: {'_i': '_sessionStop'", 0)
+        }
+    }
+
+    /** pyatv's fake starts at volume 10 % and steps 5 % per key; SetVolume pushes _iMC before its reply. */
+    @Test fun volumeLevelFollowsTheFake() = runBlocking {
+        assumeTrue("set HEARTH_FAKE_ATV=host:port to run", spec != null)
+        withTimeout(60_000) {
+            val remote = HearthCore.connectRemote(host, port, pair("1111"), clientName)
+            try {
+                val initial = withTimeout(5000) { remote.volumeLevel.first { it != null } }!!
+                remote.press(RemoteKey.VOLUME_UP)
+                val up = withTimeout(5000) { remote.volumeLevel.first { it != null && it > initial + 0.01f } }!!
+                assertEquals(initial + 0.05f, up, 0.001f)
+                val offset = logSize()
+                remote.setVolume(0.37f)
+                assertEquals(0.37f, withTimeout(5000) { remote.volumeLevel.first { it != null && kotlin.math.abs(it - 0.37f) < 0.001f } }!!, 0.001f)
+                expectLog("Volume changed to 37.0", offset)
+            } finally {
+                remote.close()
+            }
         }
     }
 

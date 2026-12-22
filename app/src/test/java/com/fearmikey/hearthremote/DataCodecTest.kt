@@ -20,7 +20,8 @@ class DataCodecTest {
         val s = AppSettings(
             themeMode = ThemeMode.DARK, dynamicColor = false, pureBlack = true, haptics = false,
             volumeKeys = false, keepScreenOn = false, notificationRemote = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
-            setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, showDemoDevice = false,
+            setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, pinHintDismissed = true, appIcons = true, showDemoDevice = false,
+            lastSeenVersionCode = 7, lastSeenVersionName = "0.4.1",
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
     }
@@ -31,6 +32,7 @@ class DataCodecTest {
         val bad = mapOf(
             SettingsCodec.THEME to "PURPLE", SettingsCodec.SWIPE to 3, SettingsCodec.HAPTICS to "yes",
             SettingsCodec.PAD to null,
+            SettingsCodec.LAST_SEEN_CODE to "2", SettingsCodec.LAST_SEEN_NAME to 2,
         )
         assertEquals(AppSettings(), SettingsCodec.decode(bad))
     }
@@ -43,6 +45,7 @@ class DataCodecTest {
         assertTrue(d.notificationRemote)
         assertTrue(d.dynamicColor)
         assertFalse(d.pureBlack)
+        assertFalse(d.appIcons)
         assertEquals(SwipeMode.TOUCH, d.swipeMode)
         assertEquals(PadMode.TOUCHPAD, d.padMode)
         assertEquals(TouchSensitivity.MEDIUM, d.touchSensitivity)

@@ -38,8 +38,16 @@ data class AppSettings(
     val setupBannerDismissed: Boolean = false,
     /** "Show what's playing" hint on the remote screen closed with Not now. */
     val nowPlayingHintDismissed: Boolean = false,
+    /** "Long-press an app to pin it to the remote" hint in the Apps sheet closed (or an app was pinned). */
+    val pinHintDismissed: Boolean = false,
+    /** Real app icons from Apple's App Store lookup (internet). Off: letter tiles, nothing leaves the LAN. */
+    val appIcons: Boolean = false,
     /** Debug builds only: list the in-app Demo Apple TV. */
     val showDemoDevice: Boolean = true,
+    /** versionCode the user last opened ("What's new" popup); 0 = none recorded (fresh install, or 0.1.0, which predates it). */
+    val lastSeenVersionCode: Int = 0,
+    /** versionName the user last opened, for the skipped-versions range of "What's new"; "" = none recorded. */
+    val lastSeenVersionName: String = "",
 )
 
 /**
@@ -61,7 +69,11 @@ object SettingsCodec {
     const val SETUP_SHOWN = P + "setup_guide_shown"
     const val SETUP_BANNER = P + "setup_banner_dismissed"
     const val NP_HINT = P + "now_playing_hint_dismissed"
+    const val PIN_HINT = P + "pin_hint_dismissed"
+    const val APP_ICONS = P + "app_icons"
     const val DEMO = P + "show_demo_device"
+    const val LAST_SEEN_CODE = P + "last_seen_version_code"
+    const val LAST_SEEN_NAME = P + "last_seen_version_name"
 
     fun decode(values: Map<String, *>): AppSettings {
         val d = AppSettings()
@@ -80,7 +92,11 @@ object SettingsCodec {
             setupGuideShown = bool(SETUP_SHOWN, d.setupGuideShown),
             setupBannerDismissed = bool(SETUP_BANNER, d.setupBannerDismissed),
             nowPlayingHintDismissed = bool(NP_HINT, d.nowPlayingHintDismissed),
+            pinHintDismissed = bool(PIN_HINT, d.pinHintDismissed),
+            appIcons = bool(APP_ICONS, d.appIcons),
             showDemoDevice = bool(DEMO, d.showDemoDevice),
+            lastSeenVersionCode = (values[LAST_SEEN_CODE] as? Int)?.takeIf { it >= 0 } ?: d.lastSeenVersionCode,
+            lastSeenVersionName = values[LAST_SEEN_NAME] as? String ?: d.lastSeenVersionName,
         )
     }
 
@@ -98,7 +114,11 @@ object SettingsCodec {
         SETUP_SHOWN to s.setupGuideShown,
         SETUP_BANNER to s.setupBannerDismissed,
         NP_HINT to s.nowPlayingHintDismissed,
+        PIN_HINT to s.pinHintDismissed,
+        APP_ICONS to s.appIcons,
         DEMO to s.showDemoDevice,
+        LAST_SEEN_CODE to s.lastSeenVersionCode,
+        LAST_SEEN_NAME to s.lastSeenVersionName,
     )
 
     inline fun <reified E : Enum<E>> enumOr(raw: Any?, default: E): E =

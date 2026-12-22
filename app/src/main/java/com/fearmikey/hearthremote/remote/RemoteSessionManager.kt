@@ -169,6 +169,8 @@ class RemoteSessionManager(private val app: Application, private val container: 
 
     /** Connects to [id] unless this session already belongs to it (a live session is reused as is). */
     fun open(id: String) {
+        // The tile, widget and shortcut order follow the TV used last.
+        container.store.setLastDevice(id)
         if (deviceId == id && !suspended && _status.value !is RemoteStatus.Failed) return
         close()
         _deviceId.value = id

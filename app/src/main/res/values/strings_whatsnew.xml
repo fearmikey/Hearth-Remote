@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "What's new" dialog (ui/whatsnew). One whatsnew:begin/end block of whats_new_<version>_* keys per release, newest first,
+         written by scripts/whatsnew_from_changelog.py (keep the markers). -->
+    <!-- %1$s: version name, e.g. 0.2.0 -->
+    <string name="whats_new_title">What\'s new in version %1$s</string>
+    <string name="whats_new_got_it">Got it</string>
+    <string name="whats_new_see_all">See all changes</string>
+    <string name="whats_new_settings_summary">Highlights of this version</string>
+    <string name="whats_new_title_multi">What\'s new</string>
+    <!-- Section header per version when the dialog covers several skipped versions. -->
+    <string name="whats_new_version_header">Version %1$s</string>
+    <!-- %1$s: comma-separated older version names not listed; %2$s: the "See all changes" button label. -->
+    <string name="whats_new_earlier_versions">Earlier updates (%1$s) are under “%2$s”.</string>
+</resources>
