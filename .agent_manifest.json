@@ -1,8 +1,8 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-22",
-    "app_version": "0.1.0 (versionCode 1)"
+    "last_updated": "2026-12-23",
+    "app_version": "0.2.0 (versionCode 2)"
   },
   "project": {
     "name": "Hearth Remote",
@@ -208,7 +208,6 @@
     "Notification / lock-screen remote: verified only on the Android 17 emulator against pyatv's fake Companion device and tools/fakeatv/fake_airplay_mrp.py; not on a real Apple TV or phone. Without now playing the 15-minute idle stop can't tell whether something plays, so it stops after 15 minutes regardless. The lock-screen player's output chip says 'This phone'.",
     "Quick Settings tile, widget and launcher shortcuts: verified on the Android 17 emulator (Pixel launcher) only; Android 8-11 widget sizing (min-width layout choice) and the pre-34 tile click path are untested. Widget volume buttons send the key even when the TV reports it can't change the volume (no live session to ask first).",
     "App icons: lookups use the US App Store storefront only; apps not listed there (and Apple's built-in apps) show letter tiles.",
-    "What's new: no entries until the 0.2.0 release generates the first one (0.1.0 is listed silent), so the Settings > About 'What's new' row stays hidden on master until then.",
     "volume slider: verified only against pyatv's fake Companion device (also a variant that ignores SetVolume like a CEC TV). On a real Apple TV with HDMI-CEC it is unverified that the reported level (GetVolume) updates after each Volume Up/Down press; if it doesn't, the stepper stops after two presses (STUCK) and the slider settles back to the reported level. Whether every setup answers GetVolume is also unverified; when it doesn't the level stays null and the remote shows the plain -/+ buttons.",
     "App icons: lookups use the US App Store storefront only; apps not listed there show letter tiles. Apple's built-in apps use Hearth's own local tiles (BuiltInApps); a built-in id not in the list (other tvOS versions) falls back to the English name, else a letter tile.",
     "volume slider: verified only against pyatv's fake Companion device (normal, a variant that ignores SetVolume like a CEC TV, and one that reports a fixed level while presses are acked). Real Apple TV 4K + HDMI-CEC (Michael's Pixel): the reported level never changes, so the slider is now hidden there after two -/+ presses (VolumeStaticDetector); that detection itself is not yet re-tested on the real device. Unverified: whether the level reported by AirPlay speakers / TVs that do report levels updates within 1.5 s (if slower, the slider hides and comes back on the next level change). When GetVolume isn't answered the level stays null and the remote shows the plain -/+ buttons. Edge case: if the level stops moving mid-session after the stepper already learned a step (audio switched from a reporting speaker to CEC), the stepper stops after 1 press per drag, so the slider hides on the next drag or -/+ press in the same direction (seen on the emulator).",

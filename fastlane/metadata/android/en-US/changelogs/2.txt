@@ -1,0 +1,8 @@
+• Remote in the notification and on the lock screen while something plays
+• Home screen widget with Play/Pause and volume
+• Quick Settings tile and app-icon shortcuts to your TVs
+• Pin up to six favorite apps to the remote
+• Quick TV switcher from the remote's title
+• Volume slider on TVs that report a real level
+• Hearth-designed icons for Apple's built-in apps; optional real app icons
+• Full-screen setup guide and a "What's new" popup after updates

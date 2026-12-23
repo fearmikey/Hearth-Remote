@@ -2,6 +2,12 @@ package com.fearmikey.hearthremote.ui.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.fearmikey.hearthremote.R
 
@@ -51,6 +57,19 @@ object WhatsNew {
     const val MAX_VERSIONS_SHOWN = 2
 
     val entries: List<WhatsNewEntry> = listOf(
+        // whatsnew:begin 0.2.0
+        WhatsNewEntry(
+            versionName = "0.2.0",
+            items = listOf(
+                WhatsNewItem(Icons.Filled.NotificationsActive, R.string.whats_new_020_remote_title, R.string.whats_new_020_remote_desc),
+                WhatsNewItem(Icons.Filled.Widgets, R.string.whats_new_020_home_title, R.string.whats_new_020_home_desc),
+                WhatsNewItem(Icons.Filled.Dashboard, R.string.whats_new_020_quick_title, R.string.whats_new_020_quick_desc),
+                WhatsNewItem(Icons.Filled.Star, R.string.whats_new_020_favorite_title, R.string.whats_new_020_favorite_desc),
+                WhatsNewItem(Icons.Filled.SwapHoriz, R.string.whats_new_020_quick_tv_title, R.string.whats_new_020_quick_tv_desc),
+                WhatsNewItem(Icons.Filled.Apps, R.string.whats_new_020_icons_title, R.string.whats_new_020_icons_desc),
+            ),
+        ),
+        // whatsnew:end 0.2.0
     )
 
     /**

@@ -256,7 +256,9 @@ class WriteTest(unittest.TestCase):
         kt = self.repo.kotlin()
         self.assertNotIn("whatsnew:begin 9.1.0", kt)
         self.assertNotIn("whats_new_910_", kt)
-        self.assertNotIn("import androidx.compose.material.icons.filled.SwapHoriz", kt)
+        # Its icon import goes too, unless a real (copied) entry still uses that icon.
+        self.assertEqual("Icons.Filled.SwapHoriz" in kt,
+                         "import androidx.compose.material.icons.filled.SwapHoriz\n" in kt)
         self.assertIn('        "9.1.0",\n', kt)
         self.assertNotIn("9.1.0", self.repo.strings())
         # Idempotent, and generating an entry again takes it off the silent list.

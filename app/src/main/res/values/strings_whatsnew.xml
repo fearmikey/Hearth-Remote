@@ -12,4 +12,18 @@
     <string name="whats_new_version_header">Version %1$s</string>
     <!-- %1$s: comma-separated older version names not listed; %2$s: the "See all changes" button label. -->
     <string name="whats_new_earlier_versions">Earlier updates (%1$s) are under “%2$s”.</string>
+    <!-- whatsnew:begin 0.2.0 -->
+    <string name="whats_new_020_remote_title">Remote in the notification</string>
+    <string name="whats_new_020_remote_desc">Leave the app while something plays and the notification and lock screen show it with playback controls.</string>
+    <string name="whats_new_020_home_title">Home screen widget</string>
+    <string name="whats_new_020_home_desc">Shows the TV you used last, with Play/Pause and volume buttons that work without opening the app.</string>
+    <string name="whats_new_020_quick_title">Quick Settings tile</string>
+    <string name="whats_new_020_quick_desc">A “Hearth Remote” tile shows the TV you used last and opens its remote.</string>
+    <string name="whats_new_020_favorite_title">Favorite apps</string>
+    <string name="whats_new_020_favorite_desc">Pin up to six apps to the remote screen: long-press an app in the Apps list and choose “Pin to remote”.</string>
+    <string name="whats_new_020_quick_tv_title">Quick TV switcher</string>
+    <string name="whats_new_020_quick_tv_desc">With more than one TV saved, tap the TV\'s name at the top of the remote to switch to another one.</string>
+    <string name="whats_new_020_icons_title">Icons for Apple TV apps</string>
+    <string name="whats_new_020_icons_desc">Apple\'s built-in apps now have their own Hearth-designed icons instead of letter tiles.</string>
+    <!-- whatsnew:end 0.2.0 -->
 </resources>
