@@ -8,6 +8,10 @@ Hearth Remote turns your phone into a remote for the Apple TVs on your local net
 <li>App launcher with search, and keyboard text entry</li>
 <li>Optional now playing with artwork, progress and a scrubber (needs AirPlay turned on on the TV)</li>
 <li>Reconnects by itself when you unlock your phone</li>
+<li>Remote in the notification and on the lock screen while something is playing</li>
+<li>Quick Settings tile, home-screen widget and shortcuts to each TV</li>
+<li>Pin your favorite apps to the remote screen</li>
+<li>Quick switching between several Apple TVs</li>
 <li>Light, dark and pure black themes, Material You colors</li>
 </ul>
 

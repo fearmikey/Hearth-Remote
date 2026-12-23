@@ -15,6 +15,11 @@ Download the APK from [Releases](https://github.com/fearmikey/Hearth-Remote/rele
 - App launcher with search, and keyboard text entry synced to the TV's text field
 - Now playing with artwork, progress and a scrubber (needs AirPlay turned on on the TV: Settings → AirPlay and HomeKit)
 - Phone volume keys control the TV while the remote is open (optional), haptic feedback, keep screen on
+- Remote in the notification and on the lock screen while something is playing (needs "Show what's playing")
+- Quick Settings tile, home-screen widget with Play/Pause and volume, and app-icon shortcuts to each TV
+- Pin up to six favorite apps per TV to the remote screen; Apple's own apps have built-in icons
+- Quick TV switcher in the remote's title bar, and a volume slider for TVs that report a real volume level
+- Full-screen setup guide on first launch, and a short "What's new" popup after updates
 - Light, dark and pure black themes, Material You colors on Android 12+
 - Local network only: no account, no cloud, no tracking; pairing keys stay on the phone and are excluded from backups. The one exception is opt-in: if you turn on Settings → Apps → Show app icons, the app looks up icons for your TV's apps on Apple's App Store servers (itunes.apple.com), which see your IP address and the app ids being looked up
 
