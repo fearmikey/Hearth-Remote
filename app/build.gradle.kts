@@ -13,8 +13,8 @@ android {
         applicationId = "com.fearmikey.hearthremote"
         minSdk = 26            // must be >= 24: the release is signed with v2+v3 only
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {

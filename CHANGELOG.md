@@ -6,6 +6,8 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 - **Remote in the Notification:** Leave the app while something plays and the notification and lock screen show it with playback controls. They show the title, artist and artwork with Play/Pause, Previous, Next and Disconnect, and the phone's volume keys keep changing the TV's volume. It never shows while the app is open, and not when the TV is asleep or nothing is playing. It goes away as soon as playback stops or the TV sleeps, or after 10 minutes paused, and comes back the next time you leave the app while something plays. Needs "Show what's playing" for that TV. Turn it off in Settings → Remote in notification (needs notification permission on Android 13+).
 - **Home Screen Widget:** The TV you used last with Play/Pause and volume buttons that work without opening the app; tap the name to open the remote. Follows your wallpaper colors on Android 12+.
