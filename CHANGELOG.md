@@ -6,6 +6,9 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+### Fixed
+- **Skipping Keeps the Notification:** Tapping Next or Previous on the notification or lock-screen player no longer makes the player disappear. The Apple TV reports nothing playing for a moment while it switches to the next episode; the player now waits, shows "Loading…" and picks up the new title. It still goes away right away when the TV goes to sleep, and about 15 seconds after playback really stops.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

@@ -243,6 +243,35 @@ class Fake:
         self.feedback_count = 0
         self.event_replies = 0
         self.ports = list(range(args.channel_ports[0], args.channel_ports[1] + 1))
+        self.skips: List[str] = []
+        self.next_titles = [t for t in (args.next_titles or "").split(",") if t.strip()]
+
+    def start_skip(self, update: Dict) -> None:
+        """Simulates the TV switching items, as after Next / Previous (runs in the background)."""
+        asyncio.get_running_loop().create_task(self.skip(update))
+
+    async def skip(self, update: Dict) -> None:
+        np = self.np
+        title = update.get("title")
+        if not title:
+            n = len(self.skips)
+            title = self.next_titles[n % len(self.next_titles)] if self.next_titles else f"Next Item {n + 1}"
+        self.skips.append(title)
+        artist, artwork = np.artist, np.artwork or "blue"
+        stopped_s = float(update.get("stopped_s", self.args.skip_stopped))
+        loading_s = float(update.get("loading_s", self.args.skip_loading))
+        log("**", f"skip -> stopped (no title) {stopped_s}s, loading {loading_s}s, then playing {title!r}")
+        # Between items the TV reports stopped with no title, then loading, then the new item.
+        np.apply({"state": "stopped", "title": None, "artist": None, "album": None, "artwork": None,
+                  "position": 0, "new_item": True})
+        self.broadcast(np.set_state_message())
+        await asyncio.sleep(stopped_s)
+        np.apply({"state": "loading"})
+        self.broadcast(np.set_state_message())
+        await asyncio.sleep(loading_s)
+        np.apply({"state": "playing", "title": title, "artist": artist, "artwork": artwork, "position": 0,
+                  "new_item": True})
+        self.broadcast(np.set_state_message())
 
     def record(self, what: str) -> None:
         self.received.append(what)
@@ -443,6 +472,10 @@ class DataChannel(BaseDataStreamChannel):
             log("  ", f"seek to {pos}")
             self.send_protobuf(messages.command_result(message.identifier))
             self.fake.broadcast(np.set_state_message())
+        elif inner.command in (cmd.NextTrack, cmd.PreviousTrack):
+            log("  ", f"command {inner.command}: item switch")
+            self.send_protobuf(messages.command_result(message.identifier))
+            self.fake.start_skip({})
         else:
             log("  ", f"unhandled command {inner.command}")
             self.send_protobuf(
@@ -579,7 +612,7 @@ class ControlConnection(BasicHttpServer, BaseAirPlayServerAuth):
 
 
 async def control_server(fake: Fake, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-    """JSON-lines test control: {"cmd": "state" | "set" | "update_item" | "drop" | "exit", ...}."""
+    """JSON-lines test control: {"cmd": "state" | "set" | "update_item" | "skip" | "skip_config" | "drop" | "exit", ...}."""
     while True:
         line = await reader.readline()
         if not line:
@@ -595,6 +628,12 @@ async def control_server(fake: Fake, reader: asyncio.StreamReader, writer: async
             elif command == "update_item":
                 fake.np.apply(req)
                 fake.broadcast(fake.np.update_item_message(req))
+            elif command == "skip":
+                fake.start_skip(req)
+            elif command == "skip_config":
+                # Phase lengths for later skips (also the ones MRP / Companion Next and Previous start).
+                fake.args.skip_stopped = float(req.get("stopped_s", fake.args.skip_stopped))
+                fake.args.skip_loading = float(req.get("loading_s", fake.args.skip_loading))
             elif command == "drop":
                 for transport in list(fake.transports):
                     transport.abort()
@@ -613,6 +652,7 @@ async def control_server(fake: Fake, reader: asyncio.StreamReader, writer: async
                 "event_replies": fake.event_replies,
                 "pairings": [k.decode(errors="replace") for k in fake.pairings],
                 "data_channels": len(fake.data_channels),
+                "skips": fake.skips,
             }
         except Exception as ex:  # pylint: disable=broad-except
             resp = {"ok": False, "error": str(ex)}
@@ -648,6 +688,9 @@ async def main() -> None:
         default="off",
         help="send VolumeControlAvailability + VolumeControlCapabilitiesDidChange after CLIENT_UPDATES_CONFIG (default off: not sent)",
     )
+    parser.add_argument("--next-titles", default="", help="comma-separated titles a skip moves to (default Next Item N)")
+    parser.add_argument("--skip-stopped", type=float, default=3.0, help="seconds a skip reports stopped with no title (default 3)")
+    parser.add_argument("--skip-loading", type=float, default=1.0, help="seconds a skip then reports loading (default 1)")
     parser.add_argument("--debug", action="store_true", help="pyatv debug logging (decoded protobufs)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.WARNING, stream=sys.stdout)

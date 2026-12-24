@@ -123,8 +123,13 @@ enum class TvActivity {
     PLAYING,
     /** Something is loaded (title) but paused or loading. */
     PAUSED,
-    /** Asleep, nothing loaded, stopped, or no way to know (no now-playing pairing). */
+    /**
+     * Nothing loaded, stopped, or no way to know (no now-playing pairing). Also what the TV reports
+     * for a moment between two items (skipping to the next episode), so the card waits a while.
+     */
     IDLE,
+    /** The TV reported that it went to sleep (a real asleep state, never an unknown power state). */
+    ASLEEP,
     /** The remote or now playing is (re)connecting: keep what is shown for now. */
     RECONNECTING,
     /** The connection dropped (its retry is over or failed). */
@@ -142,7 +147,8 @@ enum class NowPlayingLink { UNPAIRED, CONNECTING, CONNECTED, FAILED }
 fun tvActivity(connection: OutsideConnection, power: PowerState, link: NowPlayingLink, np: NowPlaying?): TvActivity = when {
     connection == OutsideConnection.CONNECTING -> TvActivity.RECONNECTING
     connection == OutsideConnection.DISCONNECTED -> TvActivity.LOST
-    connection == OutsideConnection.ASLEEP || power == PowerState.OFF -> TvActivity.IDLE
+    // Only the TV's own "asleep" counts; an unknown power state (not reported yet) never does.
+    connection == OutsideConnection.ASLEEP || power == PowerState.OFF -> TvActivity.ASLEEP
     link == NowPlayingLink.UNPAIRED -> TvActivity.IDLE
     link == NowPlayingLink.CONNECTING -> TvActivity.RECONNECTING
     link == NowPlayingLink.FAILED -> TvActivity.LOST
@@ -161,36 +167,99 @@ fun showCardOnLeave(appInForeground: Boolean, activity: TvActivity): Boolean =
     !appInForeground && (activity == TvActivity.PLAYING || activity == TvActivity.PAUSED)
 
 /**
- * While the card is shown: whether it stays. It goes at once when the app comes to the
- * foreground, playback stops (nothing loaded, stopped) or the TV sleeps; after [pauseMs] of
- * continuous pause (playing again resets it; reconnecting doesn't); and when the connection stays
- * lost for [lostMs]. Once [keep] returns false the card is gone for good (the service stops; a
- * foreground service can't watch without a notification). [now] is injected for tests; call
- * [keep] on every change and on a timer.
+ * While the card is shown: whether it stays. It goes at once when the app comes to the foreground
+ * or the TV sleeps; after [pauseMs] of continuous pause (playing again resets it; reconnecting
+ * doesn't); and when the connection stays lost for [lostMs].
+ *
+ * Playback stopping or the title going away ([TvActivity.IDLE]) doesn't remove it at once: between
+ * two items (skipping to the next episode) the TV briefly reports stopped / no title / loading. The
+ * card stays for [graceMs] of continuous idle, or until [commandGraceMs] after the last transport
+ * command from outside the app ([onCommand]: Next / Previous / Play-Pause), whichever is later;
+ * anything playing or loaded again within that carries on as normal.
+ *
+ * Once [keep] returns false the card is gone for good (the service stops; a foreground service
+ * can't watch without a notification). [now] is injected for tests; call [keep] on every change
+ * and again at [nextDeadline].
  */
 class CardTimer(
     private val now: () -> Long,
     private val pauseMs: Long = CARD_PAUSE_MS,
     private val lostMs: Long = 5_000,
+    private val graceMs: Long = CARD_IDLE_GRACE_MS,
+    private val commandGraceMs: Long = CARD_COMMAND_GRACE_MS,
 ) {
     private var pausedSince: Long? = null
     private var lostSince: Long? = null
+    private var idleSince: Long? = null
+    private var commandAt: Long? = null
+
+    /** True while the TV is idle but the card is kept for the grace period (show it as loading). */
+    val inGrace: Boolean get() = idleSince != null
+
+    /** A transport command (Next / Previous / Play-Pause) was sent from outside the app. */
+    fun onCommand() {
+        commandAt = now()
+    }
 
     fun keep(appInForeground: Boolean, activity: TvActivity): Boolean {
         if (appInForeground) return false
         val t = now()
         lostSince = if (activity == TvActivity.LOST) lostSince ?: t else null
         when (activity) {
-            TvActivity.IDLE -> return false
-            TvActivity.PLAYING -> pausedSince = null
-            TvActivity.PAUSED -> pausedSince = pausedSince ?: t
+            TvActivity.ASLEEP -> return false
+            TvActivity.IDLE -> {
+                // A pause that ends in idle (Next pressed while paused) is not a pause any more.
+                pausedSince = null
+                idleSince = idleSince ?: t
+            }
+            TvActivity.PLAYING -> {
+                pausedSince = null
+                idleSince = null
+            }
+            TvActivity.PAUSED -> {
+                pausedSince = pausedSince ?: t
+                idleSince = null
+            }
             TvActivity.RECONNECTING, TvActivity.LOST -> Unit
         }
-        if (pausedSince?.let { t - it >= pauseMs } == true) return false
-        if (lostSince?.let { t - it >= lostMs } == true) return false
-        return true
+        return nextDeadline()?.let { t < it } ?: true
     }
+
+    /** The earliest time at which [keep] turns false if nothing changes, or null. */
+    fun nextDeadline(): Long? = listOfNotNull(
+        idleSince?.let { since -> maxOf(since + graceMs, commandAt?.let { it + commandGraceMs } ?: 0L) },
+        pausedSince?.let { it + pauseMs },
+        lostSince?.let { it + lostMs },
+    ).minOrNull()
 }
 
 /** How long a paused card stays. */
 const val CARD_PAUSE_MS = 10 * 60_000L
+
+/** How long the card waits when playback stops or the title goes away (e.g. between two episodes). */
+const val CARD_IDLE_GRACE_MS = 15_000L
+
+/** After Next / Previous / Play-Pause from outside the app, the card waits at least this long from the command. */
+const val CARD_COMMAND_GRACE_MS = 30_000L
+
+/** True for the buttons that make the TV switch or start/stop an item ([CardTimer.onCommand]). */
+fun isTransport(action: OutsideAction): Boolean =
+    action == OutsideAction.NEXT || action == OutsideAction.PREVIOUS || action == OutsideAction.PLAY_PAUSE
+
+/**
+ * What the card shows during the grace period ([CardTimer.inGrace]): the last item that played or
+ * was loaded ([last]), with [loadingText] as its text, or, with none, the TV name (from [live]) and
+ * [loadingText]. Shown as buffering with the transport buttons kept, so Next / Previous still work.
+ */
+fun graceContent(live: OutsideContent, last: OutsideContent?, loadingText: String): OutsideContent {
+    val base = last?.takeIf { it.subText != null } ?: live
+    return base.copy(
+        text = loadingText,
+        durationMs = null,
+        positionMs = null,
+        positionTimestampMs = 0,
+        rate = 0f,
+        state = SessionState.BUFFERING,
+        hasTransport = true,
+    )
+}

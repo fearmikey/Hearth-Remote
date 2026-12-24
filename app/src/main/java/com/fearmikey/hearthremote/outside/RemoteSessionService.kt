@@ -47,9 +47,12 @@ import kotlinx.coroutines.launch
  * Started only when the user leaves the app while something plays or is loaded (see
  * [showCardOnLeave]); never shown while the app is in the foreground. Stops itself (removing the
  * card) on Disconnect, when the app comes back to the foreground (the activity reuses the
- * session), and by [CardTimer]: playback stopped or TV asleep at once, paused for 10 minutes,
- * connection lost for good. It then doesn't come back by itself: the session follows the normal
- * background rule and the card reappears the next time the user leaves the app during playback.
+ * session), and by [CardTimer]: TV asleep at once, paused for 10 minutes, connection lost for
+ * good, and playback stopped / no title after a grace period (15 s, or 30 s after Next / Previous /
+ * Play-Pause from here), since the TV reports stopped for a moment between two items; meanwhile the
+ * card shows the last item as loading ([graceContent]). It then doesn't come back by itself: the
+ * session follows the normal background rule and the card reappears the next time the user leaves
+ * the app during playback.
  */
 class RemoteSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -61,6 +64,11 @@ class RemoteSessionService : Service() {
     private var remoteVolume: Boolean? = null
     private var lastShown: List<Any?>? = null
     private var widgetJob: kotlinx.coroutines.Job? = null
+    /** Re-checks the card at [CardTimer.nextDeadline] (the 10 s tick alone would be late for the grace period). */
+    private var deadlineJob: kotlinx.coroutines.Job? = null
+    private var scheduledDeadline: Long? = null
+    /** What the card showed last while something played or was loaded: kept during the grace period. */
+    private var lastLoaded: OutsideContent? = null
 
     private val volumeProvider = object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
         override fun onAdjustVolume(direction: Int) {
@@ -175,6 +183,8 @@ class RemoteSessionService : Service() {
 
     private fun perform(action: OutsideAction) {
         val np = sessions.nowPlaying.value.takeIf { sessions.nowPlayingStatus.value == NowPlayingStatus.Connected }
+        // The TV is about to switch items (or start / stop): give the card time to see the new one.
+        if (isTransport(action)) cardTimer.onCommand()
         when (val cmd = commandFor(action, np?.state)) {
             TvCommand.Disconnect -> stop(close = true)
             is TvCommand.Media -> sessions.media(cmd.command)
@@ -211,6 +221,23 @@ class RemoteSessionService : Service() {
         if (!cardTimer.keep(sessions.appForeground.value, activity)) {
             android.util.Log.i("HearthRemote", "notification card removed: $activity, app in foreground ${sessions.appForeground.value}")
             stop(close = false)
+            return
+        }
+        scheduleDeadline(cardTimer.nextDeadline())
+    }
+
+    private fun scheduleDeadline(deadline: Long?) {
+        if (deadline == scheduledDeadline && deadlineJob?.isActive == true) return
+        deadlineJob?.cancel()
+        scheduledDeadline = deadline
+        deadlineJob = deadline?.let { d ->
+            scope.launch {
+                delay((d - SystemClock.elapsedRealtime()).coerceAtLeast(0) + 50)
+                deadlineJob = null
+                scheduledDeadline = null
+                // Removes the card when its time is up, else shows the current state and schedules the next check.
+                refresh()
+            }
         }
     }
 
@@ -227,7 +254,10 @@ class RemoteSessionService : Service() {
                 OutsideConnection.DISCONNECTED -> R.string.notif_disconnected
             }
         )
-        return outsideContent(name, np, conn, status)
+        val live = outsideContent(name, np, conn, status)
+        val activity = sessions.tvActivity()
+        if (activity == TvActivity.PLAYING || activity == TvActivity.PAUSED) lastLoaded = live
+        return if (activity == TvActivity.IDLE && cardTimer.inGrace) graceContent(live, lastLoaded, getString(R.string.notif_loading)) else live
     }
 
     private fun refresh() {
@@ -341,6 +371,7 @@ class RemoteSessionService : Service() {
     }
 
     override fun onDestroy() {
+        deadlineJob?.cancel()
         scope.cancel()
         mediaSession.isActive = false
         mediaSession.release()
