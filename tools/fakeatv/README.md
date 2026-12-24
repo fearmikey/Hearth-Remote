@@ -16,7 +16,7 @@ It plays the Apple TV side of what pyatv's AirPlay remote-control tunnel does as
    `{"params": {"data": ...}}` of varint-prefixed MRP protobufs, `rply` for every `sync`. Handles
    DEVICE_INFO, SET_CONNECTION_STATE, CLIENT_UPDATES_CONFIG (answers with SET_STATE + SET_NOW_PLAYING_CLIENT),
    GET_KEYBOARD_SESSION, GENERIC, PLAYBACK_QUEUE_REQUEST (solid-color PNG artwork of the requested width)
-   and SEND_COMMAND SeekToPlaybackPosition.
+   and SEND_COMMAND SeekToPlaybackPosition, NextTrack and PreviousTrack (an item switch, see `skip` below).
 
 Every request, frame and MRP message is printed to stdout.
 
@@ -35,7 +35,8 @@ env -u PYTHONPATH ../venv/bin/python /path/to/HearthRemote/tools/fakeatv/fake_ai
 Options: `--host`, `--port` (18950), `--control-port` (port + 1), `--channel-ports 18960-18999`,
 `--pin 2271`, `--title`, `--artist`, `--album`, `--app-bundle`, `--app-name`, `--duration`, `--position`,
 `--state playing|paused|stopped|loading`, `--artwork red|green|blue|yellow|none`,
-`--volume-capabilities off|none|relative|absolute|both` (default `off`: not sent; otherwise a
+`--next-titles "A,B"` (titles a skip moves to, cycling; default `Next Item N`), `--skip-stopped 3` and
+`--skip-loading 1` (seconds of each skip phase), `--volume-capabilities off|none|relative|absolute|both` (default `off`: not sent; otherwise a
 VolumeControlAvailability and a VolumeControlCapabilitiesDidChange message for the TV's own output device
 follow CLIENT_UPDATES_CONFIG, as pyatv's fake MRP device sends them; `relative` is what an HDMI-CEC
 setup is expected to announce), `--debug` (pyatv debug logging with decoded protobufs). Stop it with
@@ -50,6 +51,8 @@ received messages, seeks, artwork requests, feedback count, event replies and pa
 echo '{"cmd":"state"}' | nc -q1 127.0.0.1 18951
 echo '{"cmd":"set","title":"Second Song","state":"paused","artwork":"blue"}' | nc -q1 127.0.0.1 18951
 echo '{"cmd":"update_item","title":"Merged Title"}' | nc -q1 127.0.0.1 18951   # UPDATE_CONTENT_ITEM
+echo '{"cmd":"skip"}' | nc -q1 127.0.0.1 18951   # item switch, as after Next (optional title, stopped_s, loading_s)
+echo '{"cmd":"skip_config","stopped_s":40}' | nc -q1 127.0.0.1 18951   # phase lengths for later skips
 echo '{"cmd":"drop"}' | nc -q1 127.0.0.1 18951   # abort all client connections
 echo '{"cmd":"exit"}' | nc -q1 127.0.0.1 18951   # simulate the receiver going away
 ```
@@ -57,6 +60,13 @@ echo '{"cmd":"exit"}' | nc -q1 127.0.0.1 18951   # simulate the receiver going a
 `set` accepts `title`, `artist`, `album`, `bundle`, `app_name`, `duration`, `rate`, `state`, `position`,
 `artwork` (a color or null) and `new_item: true` (new content item id); it pushes a fresh SET_STATE (and
 SET_NOW_PLAYING_CLIENT when the app changes).
+
+`skip` simulates the TV switching to the next item the way it does between two episodes: stopped with no
+title (and no artwork) for `--skip-stopped` seconds, then loading for `--skip-loading` seconds, then playing
+the next title (from the request's `title`, else `--next-titles`, else `Next Item N`) as a new content item.
+MRP NextTrack / PreviousTrack commands start the same sequence. Hearth Remote sends Next / Previous over the
+Companion link, so for app tests run a Companion fake that forwards its `_mcc` Next / Previous to this
+control port. The reply's `skips` lists the titles skipped to.
 
 ## Kotlin end-to-end test
 
