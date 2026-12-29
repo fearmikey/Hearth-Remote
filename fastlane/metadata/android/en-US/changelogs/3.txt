@@ -1,0 +1,1 @@
+• Skipping to the next or previous item no longer makes the player in the notification and on the lock screen disappear

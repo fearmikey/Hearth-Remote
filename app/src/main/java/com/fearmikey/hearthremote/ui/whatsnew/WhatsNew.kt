@@ -81,6 +81,7 @@ object WhatsNew {
     val silent: Set<String> = setOf(
         // whatsnew:silent (scripts/whatsnew_from_changelog.py X.Y.Z --silent adds lines here)
         "0.1.0",
+        "0.2.1",
     )
 
     /** The entry for [versionName], ignoring any suffix such as "-debug" or " (beta)". */
