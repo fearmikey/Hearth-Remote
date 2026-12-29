@@ -37,8 +37,8 @@ Do **NOT** add AI attribution to commits or PRs: no `Co-Authored-By: Claude ...`
 
 Releases are cut on the owner's PC (Tower) by the agent in Android Studio, the same way as Vectura Garage: the owner says "cut a release" and the agent does every step below. The signing key never leaves Tower.
 
-### F-Droid state: A (not submitted). Last checked 2026-12-20.
-* Draft recipe: `fdroid/com.fearmikey.hearthremote.yml` in this repo (one universal APK, `subdir: app`, `gradle: yes`, plus the `sudo`/`rm` lines for `gradle/gradle-daemon-jvm.properties`). No fdroiddata MR yet: F-Droid takes new apps only after about 3 months of maintenance, so the earliest MR date is **2027-03-20**, and the repo must be public by then.
+### F-Droid state: inclusion MR open. Last checked 2026-12-29.
+* Inclusion MR: <https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64900> (branch `com.fearmikey.hearthremote`, worktree `~/fdroid/fdroiddata-hearthremote`). A copy of the recipe is `fdroid/com.fearmikey.hearthremote.yml` in this repo (one universal APK, `subdir: app`, `gradle: yes`, plus the `sudo`/`rm` lines for `gradle/gradle-daemon-jvm.properties`).
 * `Binaries: https://github.com/fearmikey/Hearth-Remote/releases/download/v%v/HearthRemote-%v.apk`
 * `AllowedAPKSigningKeys`: `18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b566564c` (pinned from the 0.1.0 release; = `EXPECTED_CERT` in `scripts/build-release.sh`). Keystore: `~/Documents/Keystores/HearthRemote-Release.jks`.
 * How it works once included: F-Droid's checkupdates bot adds a build entry for each new `vX.Y.Z` tag, builds it, checks that its build equals our GitHub APK apart from the signature, and ships **our** signed APK. A missing, misnamed or differently built GitHub asset fails the F-Droid build.
