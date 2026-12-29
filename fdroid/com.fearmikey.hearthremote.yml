@@ -1,6 +1,9 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Optional app icons, off by default, are looked up on Apple's App Store
+      servers.
 Categories:
-  - Connectivity
-  - System
+  - Remote Controller
 License: GPL-3.0-or-later
 AuthorName: Mike (fearmikey)
 AuthorWebSite: https://github.com/fearmikey
@@ -15,9 +18,9 @@ Repo: https://github.com/fearmikey/Hearth-Remote.git
 Binaries: https://github.com/fearmikey/Hearth-Remote/releases/download/v%v/HearthRemote-%v.apk
 
 Builds:
-  - versionName: 0.1.0
-    versionCode: 1
-    commit: 4403c81589577ee377e3ee84366a1a637dc2fb21
+  - versionName: 0.2.1
+    versionCode: 3
+    commit: f865d201c02121d268fc2e6dec3b93bf3e75e771
     subdir: app
     sudo:
       - apt-get update
@@ -31,6 +34,6 @@ Builds:
 AllowedAPKSigningKeys: 18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b566564c
 
 AutoUpdateMode: Version
-UpdateCheckMode: Tags
-CurrentVersion: 0.1.0
-CurrentVersionCode: 1
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 0.2.1
+CurrentVersionCode: 3
