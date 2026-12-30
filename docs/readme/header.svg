@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-label="Hearth Remote: the warm seat by the TV, on your phone">
+<title>Hearth Remote: the warm seat by the TV, on your phone</title>
+<defs>
+<clipPath id="card">
+<rect width="1200" height="340" rx="20"/>
+</clipPath>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#2A130A" stop-opacity="1"/>
+<stop offset="0.6" stop-color="#4A200C" stop-opacity="1"/>
+<stop offset="1" stop-color="#2A130A" stop-opacity="1"/>
+</linearGradient>
+<radialGradient id="glow">
+<stop offset="0" stop-color="#FF8A3D" stop-opacity="0.62"/>
+<stop offset="0.5" stop-color="#C4561A" stop-opacity="0.28"/>
+<stop offset="1" stop-color="#B5541B" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="scr">
+<stop offset="0" stop-color="#7A2E0C" stop-opacity="1"/>
+<stop offset="1" stop-color="#1E0B04" stop-opacity="1"/>
+</radialGradient>
+<linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FFC46B" stop-opacity="1"/>
+<stop offset="0.45" stop-color="#FF8A3D" stop-opacity="1"/>
+<stop offset="1" stop-color="#D9480F" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<style>.fl{transform-origin:875px 236px;animation:a 1.9s ease-in-out infinite alternate}@keyframes a{to{transform:scale(.95,1.05) skewX(2deg)}}.fl2{transform-origin:875px 236px;animation:c 1.3s ease-in-out infinite alternate}@keyframes c{to{transform:scale(1.06,.9)}}.glow{animation:g 3.7s ease-in-out infinite alternate}@keyframes g{from{opacity:.75}}.sp{animation:s 5s linear infinite}@keyframes s{from{transform:translateY(30px);opacity:0}30%{opacity:.9}to{transform:translateY(-60px);opacity:0}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<g clip-path="url(#card)">
+<rect x="0" y="0" width="1200" height="340" rx="0" fill="url(#bg)" />
+<ellipse cx="905" cy="180" rx="430" ry="300" fill="url(#glow)" class="glow"/>
+<text x="70" y="138" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="66" font-weight="700" fill="#FFF3EF" text-anchor="start" letter-spacing="-1" >Hearth Remote</text>
+<text x="72" y="180" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="24" font-weight="400" fill="#FFDBCB" text-anchor="start" letter-spacing="0" >The warm seat by the TV, on your phone</text>
+<text x="72" y="218" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#FFB693" text-anchor="start" letter-spacing="2" >APPLE TV REMOTE  ·  LOCAL NETWORK  ·  NO ACCOUNT</text>
+<rect x="72" y="252" width="84" height="38" rx="19" fill="#fff" fill-opacity=".09" stroke="#FFB693" stroke-opacity=".55"/>
+<text x="114" y="277" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="600" fill="#FFF3EF" text-anchor="middle" letter-spacing="0" >Back</text>
+<rect x="166" y="252" width="84" height="38" rx="19" fill="#fff" fill-opacity=".09" stroke="#FFB693" stroke-opacity=".55"/>
+<text x="208" y="277" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="600" fill="#FFF3EF" text-anchor="middle" letter-spacing="0" >Home</text>
+<rect x="260" y="252" width="84" height="38" rx="19" fill="#fff" fill-opacity=".09" stroke="#FFB693" stroke-opacity=".55"/>
+<text x="302" y="277" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="600" fill="#FFF3EF" text-anchor="middle" letter-spacing="0" >Play</text>
+<rect x="354" y="252" width="84" height="38" rx="19" fill="#fff" fill-opacity=".09" stroke="#FFB693" stroke-opacity=".55"/>
+<text x="396" y="277" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="600" fill="#FFF3EF" text-anchor="middle" letter-spacing="0" >Vol −</text>
+<rect x="448" y="252" width="84" height="38" rx="19" fill="#fff" fill-opacity=".09" stroke="#FFB693" stroke-opacity=".55"/>
+<text x="490" y="277" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="600" fill="#FFF3EF" text-anchor="middle" letter-spacing="0" >Vol +</text>
+<rect x="710" y="60" width="330" height="194" rx="12" fill="#160A05" stroke="#5C3018" stroke-width="5"/>
+<rect x="720" y="70" width="310" height="174" rx="6" fill="url(#scr)" />
+<g class="fl">
+<path d="M875,92 C898,128 926,148 926,188 C926,218 904,236 875,236 C846,236 824,218 824,188 C824,166 838,156 846,136 C852,150 858,154 862,154 C870,134 866,112 875,92 Z" stroke="none" stroke-width="2" fill="url(#flame)" />
+</g>
+<g class="fl2">
+<path d="M876,158 C888,178 900,188 900,208 C900,226 889,235 875,235 C861,235 850,226 850,208 C850,192 868,184 876,158 Z" stroke="none" stroke-width="2" fill="#FFE9B8" />
+</g>
+<rect x="845" y="254" width="60" height="10" rx="0" fill="#5C3018" />
+<rect x="660" y="264" width="430" height="8" rx="4" fill="#6B3517" />
+<g transform="rotate(9 1110 220)">
+<rect x="1070" y="118" width="82" height="196" rx="26" fill="#FFF3EF" />
+<circle cx="1111.0" cy="164.0" r="27" fill="#B5541B" />
+<path d="M1111,146 c7,10 14,15 14,25 c0,8 -6,13 -14,13 s-14,-5 -14,-13 c0,-8 9,-12 14,-25 z" stroke="none" stroke-width="2" fill="#FFD9A0" />
+<circle cx="1095.0" cy="216.0" r="8" fill="#B5541B" />
+<circle cx="1095.0" cy="244.0" r="8" fill="#B5541B" />
+<circle cx="1127.0" cy="216.0" r="8" fill="#B5541B" />
+<circle cx="1127.0" cy="244.0" r="8" fill="#B5541B" />
+<rect x="1097" y="268" width="28" height="12" rx="6" fill="#B5541B" />
+</g>
+<circle cx="998.1" cy="203.2" r="1.6" fill="#FFC46B" class="sp" style="animation-delay:-0.5s"/>
+<circle cx="837.5" cy="102.0" r="2.8" fill="#FFC46B" class="sp" style="animation-delay:-4.3s"/>
+<circle cx="807.9" cy="107.6" r="1.6" fill="#FFC46B" class="sp" style="animation-delay:-2.9s"/>
+<circle cx="782.8" cy="136.0" r="2.2" fill="#FFC46B" class="sp" style="animation-delay:-4.0s"/>
+<circle cx="972.3" cy="146.2" r="2.2" fill="#FFC46B" class="sp" style="animation-delay:-2.7s"/>
+<circle cx="860.1" cy="114.9" r="1.6" fill="#FFC46B" class="sp" style="animation-delay:-4.4s"/>
+<circle cx="838.3" cy="201.1" r="2.2" fill="#FFC46B" class="sp" style="animation-delay:-2.1s"/>
+<circle cx="978.7" cy="101.4" r="1.6" fill="#FFC46B" class="sp" style="animation-delay:-1.2s"/>
+<circle cx="746.4" cy="122.3" r="1.6" fill="#FFC46B" class="sp" style="animation-delay:-2.6s"/>
+<circle cx="837.1" cy="146.8" r="2.8" fill="#FFC46B" class="sp" style="animation-delay:-0.9s"/>
+<circle cx="981.3" cy="183.6" r="2.8" fill="#FFC46B" class="sp" style="animation-delay:-2.6s"/>
+</g>
+</svg>
