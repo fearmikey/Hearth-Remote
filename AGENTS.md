@@ -37,7 +37,7 @@ Do **NOT** add AI attribution to commits or PRs: no `Co-Authored-By: Claude ...`
 
 Releases are cut on the owner's PC (Tower) by the agent in Android Studio, the same way as Vectura Garage: the owner says "cut a release" and the agent does every step below. The signing key never leaves Tower.
 
-### F-Droid state: inclusion MR open. Last checked 2026-12-29.
+### F-Droid state: inclusion MR open. Last checked 2027-01-01.
 * Inclusion MR: <https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64900> (branch `com.fearmikey.hearthremote`, worktree `~/fdroid/fdroiddata-hearthremote`). A copy of the recipe is `fdroid/com.fearmikey.hearthremote.yml` in this repo (one universal APK, `subdir: app`, `gradle: yes`, plus the `sudo`/`rm` lines for `gradle/gradle-daemon-jvm.properties`).
 * `Binaries: https://github.com/fearmikey/Hearth-Remote/releases/download/v%v/HearthRemote-%v.apk`
 * `AllowedAPKSigningKeys`: `18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b566564c` (pinned from the 0.1.0 release; = `EXPECTED_CERT` in `scripts/build-release.sh`). Keystore: `~/Documents/Keystores/HearthRemote-Release.jks`.

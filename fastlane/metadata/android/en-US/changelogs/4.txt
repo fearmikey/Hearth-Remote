@@ -1,0 +1,4 @@
+• Steadier touchpad: the same swipe moves the TV by the same amount, and long swipes keep their direction
+• "Pair new Apple TV" has its own screen; the home screen lists only your saved TVs
+• TVs that are on no longer show as Offline when Wi-Fi discovery misses them
+• Reconnects when the TV's port or address has changed
