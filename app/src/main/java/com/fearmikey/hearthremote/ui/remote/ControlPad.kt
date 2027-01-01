@@ -51,20 +51,19 @@ import com.fearmikey.hearthremote.data.SwipeMode
 import com.fearmikey.hearthremote.data.TouchSensitivity
 import com.fearmikey.hearthremote.remote.classifySwipe
 import com.fearmikey.hearthremote.remote.isTap
-import com.fearmikey.hearthremote.remote.PadTouch
-import com.fearmikey.hearthremote.remote.PadTouchMapper
+import com.fearmikey.hearthremote.remote.SwipeInput
 import kotlin.math.abs
 
 /**
- * Touchpad. [SwipeMode.TOUCH]: once a finger moves past the touch slop, DOWN / MOVE / UP go to the
- * TV's 1000 x 1000 pad as relative, [sensitivity]-scaled motion (see PadTouchMapper). [SwipeMode.ARROWS]: one arrow press per
- * swipe. A short touch that doesn't move is a tap: SELECT.
+ * Touchpad. [SwipeMode.TOUCH]: once a finger moves past the touch slop, its travel goes to [onSwipe],
+ * which moves a touch on the TV's pad (see TouchGlide). [SwipeMode.ARROWS]: one arrow press per swipe.
+ * A short touch that doesn't move is a tap: SELECT.
  */
 @Composable
 fun Touchpad(
     swipeMode: SwipeMode,
     sensitivity: TouchSensitivity,
-    onTouch: (PadTouch) -> Unit,
+    onSwipe: (SwipeInput) -> Unit,
     onArrow: (RemoteKey) -> Unit,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -83,41 +82,48 @@ fun Touchpad(
             }
             .pointerInput(swipeMode, sensitivity) {
                 val slop = viewConfiguration.touchSlop
-                val mapper = PadTouchMapper(sensitivity.unitsPerDp / density)
-                fun send(events: List<PadTouch>) = events.forEach(onTouch)
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
                     val start = down.position
                     val t0 = down.uptimeMillis
                     var streaming = false
+                    var last = start
                     finger = start
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val ch = event.changes.firstOrNull { it.id == down.id } ?: break
-                        val dx = ch.position.x - start.x
-                        val dy = ch.position.y - start.y
-                        if (!ch.pressed) {
-                            when {
-                                streaming -> send(mapper.up(ch.uptimeMillis))
-                                isTap(dx, dy, ch.uptimeMillis - t0, slop) -> onSelect()
-                                swipeMode == SwipeMode.ARROWS -> classifySwipe(dx, dy, slop * 2)?.let(onArrow)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val dx = ch.position.x - start.x
+                            val dy = ch.position.y - start.y
+                            val moved = abs(dx) > slop || abs(dy) > slop
+                            // The lift can carry the last stretch of a fast swipe, or all of it.
+                            if (swipeMode == SwipeMode.TOUCH) {
+                                if (streaming) {
+                                    onSwipe(SwipeInput.Drag((ch.position.x - last.x) / density, (ch.position.y - last.y) / density))
+                                } else if (moved) {
+                                    streaming = true
+                                    // Travel since the touch-down point, so the slop distance isn't lost.
+                                    onSwipe(SwipeInput.Begin(dx / density, dy / density, sensitivity.unitsPerDp))
+                                }
+                                last = ch.position
                             }
                             ch.consume()
-                            break
-                        }
-                        ch.consume()
-                        finger = ch.position
-                        if (swipeMode == SwipeMode.TOUCH) {
-                            if (!streaming && (abs(dx) > slop || abs(dy) > slop)) {
-                                streaming = true
-                                // Start at the touch-down point so the slop distance isn't lost.
-                                send(mapper.down(start.x, start.y, t0))
+                            if (!ch.pressed) {
+                                when {
+                                    streaming -> Unit // released below
+                                    isTap(dx, dy, ch.uptimeMillis - t0, slop) -> onSelect()
+                                    swipeMode == SwipeMode.ARROWS -> classifySwipe(dx, dy, slop * 2)?.let(onArrow)
+                                }
+                                break
                             }
-                            if (streaming) send(mapper.move(ch.position.x, ch.position.y, ch.uptimeMillis))
+                            finger = ch.position
                         }
+                    } finally {
+                        // Also when the gesture is cancelled: the TV must never keep a finger on its pad.
+                        if (streaming) onSwipe(SwipeInput.Release)
+                        finger = null
                     }
-                    finger = null
                 }
             },
         contentAlignment = Alignment.Center,

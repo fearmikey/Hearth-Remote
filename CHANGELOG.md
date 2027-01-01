@@ -12,6 +12,7 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 ### Fixed
 - TVs that are on no longer show as Offline when Wi-Fi discovery misses them. The app now asks each saved TV directly and shows "Checking…" until it knows.
 - "Can't reach the Apple TV" after the TV changed its port or address: the app now remembers the new one, and looks it up again when a connection fails.
+- **Steadier Touchpad:** The same swipe now always moves the TV by about the same amount, however fast you make it. Long swipes no longer jump the wrong way halfway through, and a fast swipe no longer sends the TV flying. The movement stays on one line even when your thumb swipes in an arc, and turns when you clearly change direction. For bigger moves, swipe farther or raise Touchpad speed in Settings.
 
 ## [0.2.1] - 2026-12-29
 
