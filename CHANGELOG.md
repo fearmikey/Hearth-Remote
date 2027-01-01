@@ -6,6 +6,9 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+### Fixed
+- **Steadier Touchpad:** The same swipe now always moves the TV by about the same amount, however fast you make it. Long swipes no longer jump the wrong way halfway through, and a fast swipe no longer sends the TV flying. The movement stays on one line even when your thumb swipes in an arc, and turns when you clearly change direction. For bigger moves, swipe farther or raise Touchpad speed in Settings.
+
 ## [0.2.1] - 2026-12-29
 
 ### Fixed

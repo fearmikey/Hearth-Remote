@@ -146,21 +146,27 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     val deviceId: String? get() = sessions.deviceId
 
     private var textJob: Job? = null
-    private val touches = Channel<PadTouch>(Channel.UNLIMITED)
+    private val glide = TouchGlide()
+    private val glideWake = Channel<Unit>(Channel.CONFLATED)
 
     init {
-        // Touch events go out strictly in order, one at a time.
+        // One loop moves the finger on the TV's pad: events go out in order, paced in real time.
+        // Everything runs on the main thread, so the glide needs no locking.
         viewModelScope.launch {
             var reported = false
-            for (t in touches) {
-                val r = remote.value ?: continue
-                try {
-                    r.touch(t.phase, t.x, t.y, t.atMs * 1_000_000)
-                    reported = false
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    if (!reported) _errors.tryEmit(classifyError(t))
-                    reported = true
+            for (wake in glideWake) {
+                while (glide.active) {
+                    val t = glide.tick(SystemClock.uptimeMillis())
+                    val r = remote.value
+                    if (t != null && r != null) try {
+                        r.touch(t.phase, t.x, t.y, t.atMs * 1_000_000)
+                        reported = false
+                    } catch (e: Throwable) {
+                        if (e is CancellationException) throw e
+                        if (!reported) _errors.tryEmit(classifyError(e))
+                        reported = true
+                    }
+                    delay(TouchGlide.TICK_MS)
                 }
             }
         }
@@ -307,9 +313,14 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Touch events carry their real event time (see RemoteControl.touch). */
-    fun touch(event: PadTouch) {
-        touches.trySend(event)
+    /** A finger on the touchpad; [glide] turns it into paced touch events for the TV. */
+    fun swipe(input: SwipeInput) {
+        when (input) {
+            is SwipeInput.Begin -> glide.begin(input.dxDp, input.dyDp, input.unitsPerDp, SystemClock.uptimeMillis())
+            is SwipeInput.Drag -> glide.drag(input.dxDp, input.dyDp)
+            SwipeInput.Release -> glide.release()
+        }
+        glideWake.trySend(Unit)
     }
 
     /**

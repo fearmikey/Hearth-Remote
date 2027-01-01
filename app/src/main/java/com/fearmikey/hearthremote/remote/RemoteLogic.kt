@@ -4,7 +4,6 @@ import android.view.KeyEvent
 import com.fearmikey.hearthremote.core.api.NowPlaying
 import com.fearmikey.hearthremote.core.api.PlaybackState
 import com.fearmikey.hearthremote.core.api.RemoteKey
-import com.fearmikey.hearthremote.core.api.TouchPhase
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -18,97 +17,6 @@ fun padPoint(x: Float, y: Float, width: Int, height: Int): Pair<Int, Int> {
     val px = (x / width * PAD_SIZE).roundToInt().coerceIn(0, PAD_SIZE)
     val py = (y / height * PAD_SIZE).roundToInt().coerceIn(0, PAD_SIZE)
     return px to py
-}
-
-/** One touch event for the TV's pad; [atMs] is the event time on the SystemClock.uptimeMillis clock. */
-data class PadTouch(val phase: TouchPhase, val x: Int, val y: Int, val atMs: Long = 0)
-
-/**
- * Relative touchpad, like a laptop trackpad: finger travel is scaled by [unitsPerPx] (pad units per
- * screen pixel) instead of mapping the phone pad 1:1 onto the TV's 1000 x 1000 surface. Each touch
- * starts at the pad center.
- *
- * The TV derives swipe speed from the event timestamps, so:
- * - events keep the finger's real event time and MOVEs are sent at most every [minIntervalMs]
- *   (the Siri Remote's rate; a 120 Hz phone otherwise floods the TV);
- * - movement below [jitterPx] is ignored (a resting finger trembles);
- * - at a pad edge the virtual finger stops for [clutchPauseMs], lifts and touches down on the far
- *   side ("clutch"), so a long swipe keeps scrubbing. The pause makes the lift speed zero: lifting
- *   while moving is a flick, and tvOS answers a flick with fast momentum scrolling. The pause is
- *   synthetic time, so later events are shifted by it to keep timestamps increasing.
- */
-class PadTouchMapper(
-    private val unitsPerPx: Float,
-    private val minIntervalMs: Long = 16,
-    private val jitterPx: Float = 1f,
-    private val clutchPauseMs: Long = 80,
-) {
-    private var x = CENTER
-    private var y = CENTER
-    private var lastPx = 0f
-    private var lastPy = 0f
-    private var lastSentMs = Long.MIN_VALUE
-    private var lastSentX = -1
-    private var lastSentY = -1
-    private var shiftMs = 0L
-    private var lastOutMs = Long.MIN_VALUE
-
-    private fun out(phase: TouchPhase, px: Float, py: Float, atMs: Long): PadTouch {
-        val t = maxOf(atMs + shiftMs, lastOutMs)
-        lastOutMs = t
-        val e = PadTouch(phase, px.roundToInt(), py.roundToInt(), t)
-        if (phase != TouchPhase.UP) { lastSentMs = atMs; lastSentX = e.x; lastSentY = e.y }
-        return e
-    }
-
-    fun down(px: Float, py: Float, atMs: Long): List<PadTouch> {
-        x = CENTER; y = CENTER; lastPx = px; lastPy = py
-        return listOf(out(TouchPhase.DOWN, x, y, atMs))
-    }
-
-    fun move(px: Float, py: Float, atMs: Long): List<PadTouch> {
-        val dx = px - lastPx
-        val dy = py - lastPy
-        if (abs(dx) < jitterPx && abs(dy) < jitterPx) return emptyList()
-        lastPx = px; lastPy = py
-        val nx = x + dx * unitsPerPx
-        val ny = y + dy * unitsPerPx
-        val clutchX = nx < 0f || nx > PAD_SIZE
-        val clutchY = ny < 0f || ny > PAD_SIZE
-        if (!clutchX && !clutchY) {
-            x = nx; y = ny
-            // Throttle: drop intermediate positions; the next sent MOVE (or UP) carries the latest one.
-            if (atMs - lastSentMs < minIntervalMs) return emptyList()
-            return listOf(out(TouchPhase.MOVE, x, y, atMs))
-        }
-        val ex = nx.coerceIn(0f, PAD_SIZE.toFloat())
-        val ey = ny.coerceIn(0f, PAD_SIZE.toFloat())
-        val events = mutableListOf(out(TouchPhase.MOVE, ex, ey, atMs))
-        // Hold still at the edge, then lift: zero speed at lift-off, so no fling.
-        shiftMs += clutchPauseMs
-        events += out(TouchPhase.MOVE, ex, ey, atMs)
-        events += out(TouchPhase.UP, ex, ey, atMs)
-        shiftMs += CLUTCH_GAP_MS
-        x = if (clutchX) (if (nx > PAD_SIZE) REENTRY_LOW else REENTRY_HIGH) else ex
-        y = if (clutchY) (if (ny > PAD_SIZE) REENTRY_LOW else REENTRY_HIGH) else ey
-        events += out(TouchPhase.DOWN, x, y, atMs)
-        return events
-    }
-
-    fun up(atMs: Long): List<PadTouch> {
-        val events = mutableListOf<PadTouch>()
-        // A throttled-away last position goes out first so the TV sees where the finger really ended.
-        if (x.roundToInt() != lastSentX || y.roundToInt() != lastSentY) events += out(TouchPhase.MOVE, x, y, atMs)
-        events += out(TouchPhase.UP, x, y, atMs)
-        return events
-    }
-
-    private companion object {
-        const val CENTER = PAD_SIZE / 2f
-        const val REENTRY_LOW = PAD_SIZE * 0.15f
-        const val REENTRY_HIGH = PAD_SIZE * 0.85f
-        const val CLUTCH_GAP_MS = 10L
-    }
 }
 
 /**

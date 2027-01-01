@@ -343,7 +343,7 @@ fun RemoteScreen(
                 Touchpad(
                     swipeMode = settings.swipeMode,
                     sensitivity = settings.touchSensitivity,
-                    onTouch = vm::touch,
+                    onSwipe = vm::swipe,
                     onArrow = { press(it) },
                     onSelect = { press(RemoteKey.SELECT) },
                     modifier = padModifier,
