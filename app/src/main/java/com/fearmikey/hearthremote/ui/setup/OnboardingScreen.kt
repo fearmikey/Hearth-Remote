@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 fun OnboardingScreen(firstRun: Boolean, onDone: () -> Unit) {
     val container = LocalContext.current.appContainer
     val settings by container.store.settings.collectAsState()
-    val network = rememberLocalNetworkAccess(onGranted = { container.discovery.restart() })
+    val network = rememberLocalNetworkAccess()
     val notifications = rememberNotificationAccess()
     // The page list is fixed for this visit, so pages don't jump when a permission changes.
     val pages = remember { onboardingPages(Build.VERSION.SDK_INT, settings.notificationRemote) }

@@ -45,7 +45,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fearmikey.hearthremote.R
+import com.fearmikey.hearthremote.remote.TvAvailability
 import com.fearmikey.hearthremote.tv.CoreError
+import com.fearmikey.hearthremote.ui.theme.StatusColors
 
 @Composable
 fun SectionCard(
@@ -113,6 +115,15 @@ fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
     }
+}
+
+/** Online / Checking / Offline / Not seen, the same on the home cards and in the TV switcher. */
+@Composable
+fun AvailabilityChip(availability: TvAvailability) = when (availability) {
+    TvAvailability.ONLINE -> StatusChip(stringResource(R.string.home_online), StatusColors.ok)
+    TvAvailability.CHECKING -> StatusChip(stringResource(R.string.home_checking), StatusColors.idle)
+    TvAvailability.OFFLINE -> StatusChip(stringResource(R.string.home_offline), StatusColors.idle)
+    TvAvailability.NOT_SEEN -> StatusChip(stringResource(R.string.home_not_seen), StatusColors.idle)
 }
 
 /** Centered illustration + text + optional action for empty / first-run screens. */

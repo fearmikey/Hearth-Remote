@@ -6,7 +6,6 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.fearmikey.hearthremote.core.api.AppleTv
 import com.fearmikey.hearthremote.core.api.ServiceRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,16 +16,16 @@ import java.util.concurrent.Executors
 
 /**
  * mDNS discovery of `_companion-link._tcp` and `_airplay._tcp` with Android's NsdManager. Resolved
- * instances become [ServiceRecord]s, merged into [AppleTv]s by [mergeRecordsSafely]. Started while
- * the home screen is visible; [devices] keeps the last result between runs, minus lost services.
+ * instances become [ServiceRecord]s. Started while the app is visible; [found] keeps the last
+ * result between runs, minus lost services.
  */
 class NsdDiscovery(context: Context) {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val executor = Executors.newSingleThreadExecutor()
 
     private val records = LinkedHashMap<String, ServiceRecord>() // key: type + instance name
-    private val _devices = MutableStateFlow<List<AppleTv>>(emptyList())
-    val devices: StateFlow<List<AppleTv>> = _devices.asStateFlow()
+    private val _found = MutableStateFlow<List<ServiceRecord>>(emptyList())
+    val found: StateFlow<List<ServiceRecord>> = _found.asStateFlow()
 
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
@@ -166,8 +165,7 @@ class NsdDiscovery(context: Context) {
     }
 
     private fun publish() {
-        val snapshot = synchronized(this) { records.values.toList() }
-        _devices.value = mergeRecordsSafely(snapshot)
+        synchronized(this) { _found.value = records.values.toList() }
     }
 
     private companion object {
