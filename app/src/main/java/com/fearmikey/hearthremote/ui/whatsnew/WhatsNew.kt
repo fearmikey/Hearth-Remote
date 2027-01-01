@@ -2,11 +2,13 @@ package com.fearmikey.hearthremote.ui.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.fearmikey.hearthremote.R
@@ -57,6 +59,15 @@ object WhatsNew {
     const val MAX_VERSIONS_SHOWN = 2
 
     val entries: List<WhatsNewEntry> = listOf(
+        // whatsnew:begin 0.2.2
+        WhatsNewEntry(
+            versionName = "0.2.2",
+            items = listOf(
+                WhatsNewItem(Icons.Filled.TouchApp, R.string.whats_new_022_steadier_title, R.string.whats_new_022_steadier_desc),
+                WhatsNewItem(Icons.Filled.Add, R.string.whats_new_022_pair_title, R.string.whats_new_022_pair_desc),
+            ),
+        ),
+        // whatsnew:end 0.2.2
         // whatsnew:begin 0.2.0
         WhatsNewEntry(
             versionName = "0.2.0",

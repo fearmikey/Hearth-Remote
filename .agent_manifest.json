@@ -2,7 +2,7 @@
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets or build config change (see AGENTS.md).",
     "last_updated": "2027-01-01",
-    "app_version": "0.2.1 (versionCode 3)"
+    "app_version": "0.2.2 (versionCode 4)"
   },
   "project": {
     "name": "Hearth Remote",
