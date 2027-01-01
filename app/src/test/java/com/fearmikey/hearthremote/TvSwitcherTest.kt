@@ -7,6 +7,7 @@ import com.fearmikey.hearthremote.remote.TvAvailability
 import com.fearmikey.hearthremote.remote.showSwitcher
 import com.fearmikey.hearthremote.remote.switchAction
 import com.fearmikey.hearthremote.remote.switcherItems
+import com.fearmikey.hearthremote.tv.TvCheck
 import com.fearmikey.hearthremote.tv.buildDeviceList
 import com.fearmikey.hearthremote.ui.BackStack
 import org.junit.Assert.assertEquals
@@ -26,7 +27,9 @@ class TvSwitcherTest {
         AppleTv("id7", "Neighbor", "192.168.1.77", 49153, 7000, "AppleTV14,1"),
     )
 
-    private val entries = buildDeviceList(listOf(living, bedroom, manual, manualNamed), discovered)
+    // Living Room is seen, Bedroom and the address-only TV didn't answer, Office wasn't asked yet.
+    private val checks = listOf("id2", "manual:10.0.0.5").associateWith { TvCheck(reachable = false) }
+    private val entries = buildDeviceList(listOf(living, bedroom, manual, manualNamed), discovered, checks)
 
     @Test
     fun listsSavedTvsInHomeOrderAndMarksCurrent() {
@@ -48,6 +51,7 @@ class TvSwitcherTest {
         assertEquals(TvAvailability.ONLINE, items.getValue("id1").availability)
         assertEquals(TvAvailability.OFFLINE, items.getValue("id2").availability)
         assertEquals(TvAvailability.NOT_SEEN, items.getValue("manual:10.0.0.5").availability)
+        assertEquals(TvAvailability.CHECKING, items.getValue("manual:10.0.0.6").availability)
         // Manual entry still named after its address: "Added by address" (null); named one: its host.
         assertNull(items.getValue("manual:10.0.0.5").subtitle)
         assertEquals("10.0.0.6", items.getValue("manual:10.0.0.6").subtitle)

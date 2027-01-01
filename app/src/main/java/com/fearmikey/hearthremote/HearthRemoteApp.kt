@@ -8,20 +8,30 @@ import com.fearmikey.hearthremote.remote.RemoteSessionManager
 import com.fearmikey.hearthremote.tv.NsdDiscovery
 import com.fearmikey.hearthremote.tv.Simulators
 import com.fearmikey.hearthremote.tv.TvEntry
+import com.fearmikey.hearthremote.tv.TvChecker
 import com.fearmikey.hearthremote.tv.buildDeviceList
+import com.fearmikey.hearthremote.tv.combineRecords
+import com.fearmikey.hearthremote.tv.learnedAddresses
+import com.fearmikey.hearthremote.tv.mergeRecordsSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Manual dependency container: one store, one discovery and the merged device list for the process. */
 class AppContainer(private val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val store = DeviceStore(app)
     val discovery = NsdDiscovery(app)
+    val checker = TvChecker()
 
     /** The remote session; outlives the activity while the notification service holds it. */
     val sessions = RemoteSessionManager(app, this)
@@ -29,12 +39,54 @@ class AppContainer(private val app: Application) {
     /** Launcher shortcuts and the home-screen widget follow the saved TVs. */
     val surfaces = OutsideSurfaces(app, store).also { it.start(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
 
-    /** Home list: saved devices matched with what discovery sees, plus the debug demo TV. */
+    /** TVs on the network: multicast discovery plus the saved TVs' direct answers. */
+    private val tvs = combine(discovery.found, checker.checks) { found, checks -> mergeRecordsSafely(combineRecords(found, checks)) }
+
+    /** Home list: saved devices matched with what the network shows, plus the debug demo TV. */
     val entries: StateFlow<List<TvEntry>> =
-        combine(store.devices, discovery.devices, store.settings) { saved, found, s ->
+        combine(store.devices, tvs, checker.checks, store.settings) { saved, found, checks, s ->
             val demo = Simulators.demoDevice()?.takeIf { s.showDemoDevice }
-            buildDeviceList(saved, found + listOfNotNull(demo))
+            buildDeviceList(saved, found + listOfNotNull(demo), checks)
         }.stateIn(appScope, SharingStarted.Eagerly, buildDeviceList(store.devices.value, emptyList()))
+
+    init {
+        // Main: the store's read-modify-write updates all happen there.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            combine(store.devices, tvs, ::learnedAddresses).collect { changed ->
+                changed.forEach { d ->
+                    store.update(d.id) { it.copy(host = d.host, companionPort = d.companionPort, airPlayPort = d.airPlayPort) }
+                }
+            }
+        }
+    }
+
+    /** Keeps discovery and the saved TVs' status current until cancelled (while the app is visible). */
+    suspend fun watchNetwork() {
+        discovery.start()
+        try {
+            while (true) {
+                checker.checkAll(store.devices.value)
+                delay(CHECK_INTERVAL_MS)
+            }
+        } finally {
+            discovery.stop()
+        }
+    }
+
+    /** Scans again and re-checks the saved TVs; returns when the checks are done. */
+    suspend fun refresh() {
+        discovery.restart()
+        checker.checkAll(store.devices.value)
+    }
+
+    /** After a failed connect to [tried]: asks the TV again and returns its entry if the address or port changed. */
+    suspend fun movedEntry(tried: TvEntry): TvEntry? {
+        tried.saved?.let { checker.check(it) }
+        return withTimeoutOrNull(MOVED_WAIT_MS) {
+            entries.mapNotNull { list -> list.firstOrNull { it.id == tried.id } }
+                .first { it.host != tried.host || it.companionPort != tried.companionPort }
+        }
+    }
 
     /** The entry for [id] (saved or discovered); falls back to the saved record while the list catches up. */
     fun entry(id: String): TvEntry? = entries.value.firstOrNull { it.id == id }
@@ -45,6 +97,11 @@ class AppContainer(private val app: Application) {
     /** Shown on the TV under Remotes and Devices, e.g. "Hearth Remote (Pixel 9)". */
     val clientName: String
         get() = app.getString(R.string.client_name, Build.MODEL ?: "Android")
+
+    private companion object {
+        const val CHECK_INTERVAL_MS = 20_000L
+        const val MOVED_WAIT_MS = 2_000L
+    }
 }
 
 class HearthRemoteApp : Application() {

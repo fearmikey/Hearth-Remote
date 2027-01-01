@@ -28,6 +28,7 @@ import com.fearmikey.hearthremote.outside.tvActivity
 import com.fearmikey.hearthremote.tv.CoreError
 import com.fearmikey.hearthremote.tv.DEFAULT_AIRPLAY_PORT
 import com.fearmikey.hearthremote.tv.DEFAULT_COMPANION_PORT
+import com.fearmikey.hearthremote.tv.TvEntry
 import com.fearmikey.hearthremote.tv.backendFor
 import com.fearmikey.hearthremote.tv.classifyAirPlayError
 import com.fearmikey.hearthremote.tv.classifyError
@@ -344,19 +345,26 @@ class RemoteSessionManager(private val app: Application, private val container: 
 
     private fun connect() {
         val id = deviceId ?: return
-        val entry = container.entry(id)
-        val creds = entry?.saved?.companionCredentials
-        if (entry == null || creds == null) {
+        val saved = container.entry(id)
+        val creds = saved?.saved?.companionCredentials
+        if (saved == null || creds == null) {
             _status.value = RemoteStatus.NotPaired
             return
         }
         _status.value = RemoteStatus.Connecting
         suspended = false
         sessionJob = scope.launch {
-            val backend = backendFor(entry.host)
+            var entry: TvEntry = saved
             val rc = try {
-                withTimeout(CONNECT_TIMEOUT_MS) {
-                    backend.connectRemote(entry.host, entry.companionPort ?: DEFAULT_COMPANION_PORT, HapCredentials.parse(creds), container.clientName)
+                try {
+                    connectRemote(entry, creds)
+                } catch (t: Throwable) {
+                    if (t is CancellationException && t !is TimeoutCancellationException) throw t
+                    val error = classifyError(t, duringPairVerify = true)
+                    if (error != CoreError.UNREACHABLE && error != CoreError.TIMEOUT) throw t
+                    // The TV may have a new address or port since it was last seen.
+                    entry = container.movedEntry(entry) ?: throw t
+                    connectRemote(entry, creds)
                 }
             } catch (t: Throwable) {
                 if (t is CancellationException && t !is TimeoutCancellationException) throw t
@@ -368,9 +376,10 @@ class RemoteSessionManager(private val app: Application, private val container: 
             autoRetries = 0
 
             // Now playing in parallel; its failure never affects the remote.
-            val apCreds = entry.saved.airPlayCredentials
+            val apCreds = entry.saved?.airPlayCredentials
             if (apCreds != null) {
-                npJob = launch { connectNowPlaying(entry.host, entry.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
+                val target = entry
+                npJob = launch { connectNowPlaying(target.host, target.airPlayPort ?: DEFAULT_AIRPLAY_PORT, apCreds) }
             } else {
                 _npStatus.value = NowPlayingStatus.Unpaired
             }
@@ -382,6 +391,12 @@ class RemoteSessionManager(private val app: Application, private val container: 
                 }
             }
         }
+    }
+
+    private suspend fun connectRemote(entry: TvEntry, creds: String): RemoteControl = withTimeout(CONNECT_TIMEOUT_MS) {
+        backendFor(entry.host).connectRemote(
+            entry.host, entry.companionPort ?: DEFAULT_COMPANION_PORT, HapCredentials.parse(creds), container.clientName,
+        )
     }
 
     private suspend fun connectNowPlaying(host: String, port: Int, creds: String) {

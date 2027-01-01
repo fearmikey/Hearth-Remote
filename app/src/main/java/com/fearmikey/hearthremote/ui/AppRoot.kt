@@ -29,21 +29,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.hearthremote.appContainer
 import com.fearmikey.hearthremote.pairing.PairingViewModel
 import com.fearmikey.hearthremote.remote.RemoteViewModel
 import com.fearmikey.hearthremote.remote.SwitchAction
 import com.fearmikey.hearthremote.ui.home.HomeScreen
+import com.fearmikey.hearthremote.ui.home.PairNewScreen
 import com.fearmikey.hearthremote.ui.pairing.PairingScreen
 import com.fearmikey.hearthremote.ui.remote.RemoteScreen
 import com.fearmikey.hearthremote.ui.settings.SettingsScreen
 import com.fearmikey.hearthremote.ui.setup.OnboardingScreen
+import com.fearmikey.hearthremote.ui.setup.rememberLocalNetworkAccess
 import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewHost
 
-/** Routes of the tiny back stack: "home", "settings", "setup", "pair:<id>", "pairnp:<id>", "remote:<id>". */
+/** Routes of the tiny back stack: "home", "add", "settings", "setup", "pair:<id>", "pairnp:<id>", "remote:<id>". */
 private object Routes {
     const val HOME = "home"
+    /** Scan for TVs that aren't saved yet. */
+    const val PAIR_NEW = "add"
     const val SETTINGS = "settings"
     /** The setup guide reopened from home (first run shows it instead of the stack). */
     const val SETUP = "setup"
@@ -93,7 +100,23 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
         holder.removeState("${stack.size - 1}:$top")
     }
 
+    fun show(next: List<String>) {
+        stack.forEachIndexed { i, route -> if (next.getOrNull(i) != route) holder.removeState("$i:$route") }
+        stack = next
+    }
+    /** Paired: its remote right on top of home, so Back doesn't return to the scan. */
+    fun showRemote(id: String) = show(listOf(Routes.HOME, Routes.REMOTE + id))
+
     BackHandler(enabled = stack.size > 1) { pop() }
+
+    // While the app is visible, whatever screen is open. Android 17+: discovering without local
+    // network access opens the system's device picker instead, so it waits for the permission.
+    val container = LocalContext.current.appContainer
+    val access = rememberLocalNetworkAccess()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(access.granted, lifecycle) {
+        if (access.granted) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { container.watchNetwork() }
+    }
 
     // First launch: the full-screen setup guide instead of home; Back on its first page leaves the app.
     val settings by LocalContext.current.appContainer.store.settings.collectAsState()
@@ -110,10 +133,7 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
     LaunchedEffect(launchDeviceId) {
         val id = launchDeviceId ?: return@LaunchedEffect
         val next = BackStack.forLaunch(id) { context.appContainer.store.get(it)?.paired == true }
-        if (next != stack) {
-            stack.forEachIndexed { i, route -> if (next.getOrNull(i) != route) holder.removeState("$i:$route") }
-            stack = next
-        }
+        if (next != stack) show(next)
         onLaunchHandled()
     }
 
@@ -138,7 +158,13 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
                                 onOpen = { entry ->
                                     push(if (entry.paired) Routes.REMOTE + entry.id else Routes.PAIR + entry.id)
                                 },
+                                onPairNew = { push(Routes.PAIR_NEW) },
                                 onSettings = { push(Routes.SETTINGS) },
+                                onSetupGuide = { push(Routes.SETUP) },
+                            )
+                            route == Routes.PAIR_NEW -> PairNewScreen(
+                                onPair = { entry -> push(Routes.PAIR + entry.id) },
+                                onBack = ::pop,
                                 onSetupGuide = { push(Routes.SETUP) },
                             )
                             route == Routes.SETUP -> OnboardingScreen(firstRun = false, onDone = ::pop)
@@ -154,7 +180,7 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
                             route.startsWith(Routes.PAIR) -> {
                                 val id = route.removePrefix(Routes.PAIR)
                                 ResetOnLeave(activity) { pairVm.reset() }
-                                PairingScreen(pairVm, id, nowPlayingOnly = false, onBack = ::pop, onDone = { replaceTop(Routes.REMOTE + id) })
+                                PairingScreen(pairVm, id, nowPlayingOnly = false, onBack = ::pop, onDone = { showRemote(id) })
                             }
                             route.startsWith(Routes.REMOTE) -> {
                                 val id = route.removePrefix(Routes.REMOTE)

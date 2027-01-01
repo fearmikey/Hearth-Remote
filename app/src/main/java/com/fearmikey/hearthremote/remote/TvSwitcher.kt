@@ -3,8 +3,16 @@ package com.fearmikey.hearthremote.remote
 import com.fearmikey.hearthremote.tv.TvEntry
 import com.fearmikey.hearthremote.tv.modelName
 
-/** Home-card availability: seen by discovery, not seen (added by address) or offline. */
-enum class TvAvailability { ONLINE, OFFLINE, NOT_SEEN }
+/** Home-card availability; CHECKING until the TV was asked for the first time. */
+enum class TvAvailability { ONLINE, CHECKING, OFFLINE, NOT_SEEN }
+
+val TvEntry.availability: TvAvailability
+    get() = when {
+        online -> TvAvailability.ONLINE
+        checking -> TvAvailability.CHECKING
+        manual -> TvAvailability.NOT_SEEN
+        else -> TvAvailability.OFFLINE
+    }
 
 /**
  * One row of the remote screen's TV switcher. [subtitle] is the model line the home card shows;
@@ -31,11 +39,7 @@ fun switcherItems(entries: List<TvEntry>, currentId: String): List<SwitcherItem>
             id = e.id,
             name = e.name,
             subtitle = modelName(e.model) ?: e.model ?: if (e.manual && e.name == e.host) null else e.host,
-            availability = when {
-                e.online -> TvAvailability.ONLINE
-                e.manual -> TvAvailability.NOT_SEEN
-                else -> TvAvailability.OFFLINE
-            },
+            availability = e.availability,
             paired = e.paired,
             current = e.id == currentId,
         )

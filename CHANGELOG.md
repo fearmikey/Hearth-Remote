@@ -6,6 +6,13 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+### Changed
+- **Pair Button:** "Pair new Apple TV" on the home screen opens its own screen that looks for TVs. The home screen now lists only your saved TVs, without the scanning bar; Add by address moved to the new screen.
+
+### Fixed
+- TVs that are on no longer show as Offline when Wi-Fi discovery misses them. The app now asks each saved TV directly and shows "Checking…" until it knows.
+- "Can't reach the Apple TV" after the TV changed its port or address: the app now remembers the new one, and looks it up again when a connection fails.
+
 ## [0.2.1] - 2026-12-29
 
 ### Fixed
