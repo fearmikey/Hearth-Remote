@@ -18,8 +18,10 @@ data class TvEntry(
     val model: String?,
     /** The saved record (credentials, local name), null for a TV only seen on the network. */
     val saved: SavedDevice?,
-    /** Seen by discovery right now. */
+    /** Seen by discovery, or it answered when asked directly. */
     val online: Boolean,
+    /** Saved, not seen yet and not asked yet: too early to call it offline. */
+    val checking: Boolean = false,
 ) {
     val paired: Boolean get() = saved?.paired == true
     val nowPlayingPaired: Boolean get() = saved?.nowPlayingPaired == true
@@ -66,17 +68,65 @@ fun isControllableAppleTv(tv: AppleTv): Boolean =
     tv.companionPort != null && (tv.model == null || tv.model!!.startsWith("AppleTV", ignoreCase = true))
 
 /**
- * Home list: saved devices first matched to discovery by id, then by host (a manual entry gets
- * its real ports/name once mDNS sees it), followed by unpaired discovered TVs. Saved devices take
- * the discovered address so a DHCP change doesn't break the remote.
+ * Multicast results plus what saved TVs answered when asked directly. The direct answer is newer,
+ * so it replaces a multicast record of the same service.
  */
-fun buildDeviceList(saved: List<SavedDevice>, discovered: List<AppleTv>): List<TvEntry> {
+fun combineRecords(discovered: List<ServiceRecord>, checks: Map<String, TvCheck>): List<ServiceRecord> {
+    val direct = checks.values.filter { it.reachable }.flatMap { it.records }
+    val known = direct.mapTo(HashSet()) { it.type to it.instanceName.lowercase() }
+    return direct + discovered.filterNot { (it.type to it.instanceName.lowercase()) in known }
+}
+
+internal fun sameName(tv: AppleTv, saved: SavedDevice): Boolean = tv.name.equals(saved.name, ignoreCase = true)
+
+/**
+ * Which discovered TV each saved one is, by saved id: matched by id, then by announced name (the
+ * id differs while only one of a box's two services is known), then by address.
+ */
+private fun matchSaved(saved: List<SavedDevice>, tvs: List<AppleTv>): Map<String, AppleTv> {
+    val matches = HashMap<String, AppleTv>()
+    val rules = listOf<(AppleTv, SavedDevice) -> Boolean>(
+        { tv, s -> tv.id == s.id },
+        { tv, s -> sameName(tv, s) },
+        { tv, s -> tv.host == s.host },
+    )
+    for (rule in rules) for (s in saved) {
+        if (s.id in matches) continue
+        tvs.firstOrNull { tv -> rule(tv, s) && matches.values.none { it.id == tv.id } }?.let { matches[s.id] = it }
+    }
+    return matches
+}
+
+/**
+ * Saved devices whose address or ports changed, with the new ones. Storing them keeps the remote
+ * working when discovery misses the TV later: tvOS can pick another Companion port after a restart.
+ */
+fun learnedAddresses(saved: List<SavedDevice>, discovered: List<AppleTv>): List<SavedDevice> {
+    val matches = matchSaved(saved, discovered.filter(::isControllableAppleTv))
+    return saved.mapNotNull { s ->
+        val tv = matches[s.id] ?: return@mapNotNull null
+        // Matched by address only: an unrelated TV may have taken it over, except for a typed address.
+        if (tv.id != s.id && !sameName(tv, s) && !s.manual) return@mapNotNull null
+        s.copy(
+            host = if (s.manual) s.host else tv.host,
+            companionPort = tv.companionPort ?: s.companionPort,
+            airPlayPort = tv.airPlayPort ?: s.airPlayPort,
+        ).takeIf { it != s }
+    }
+}
+
+/**
+ * Home list: saved devices first, matched to discovery (a manual entry gets its real ports once the
+ * TV answers), followed by unpaired discovered TVs. Saved devices take the discovered address so a
+ * DHCP change doesn't break the remote.
+ */
+fun buildDeviceList(saved: List<SavedDevice>, discovered: List<AppleTv>, checks: Map<String, TvCheck> = emptyMap()): List<TvEntry> {
     val tvs = discovered.filter(::isControllableAppleTv)
-    val used = HashSet<String>()
+    val matches = matchSaved(saved, tvs)
+    val used = matches.values.mapTo(HashSet()) { it.id }
     val savedEntries = saved.map { s ->
-        val match = tvs.firstOrNull { it.id == s.id && it.id !in used }
-            ?: tvs.firstOrNull { it.host == s.host && it.id !in used }
-        if (match != null) used += match.id
+        val match = matches[s.id]
+        val online = match != null || checks[s.id]?.reachable == true
         TvEntry(
             id = s.id,
             name = s.displayName,
@@ -85,7 +135,8 @@ fun buildDeviceList(saved: List<SavedDevice>, discovered: List<AppleTv>): List<T
             airPlayPort = match?.airPlayPort ?: s.airPlayPort,
             model = match?.model ?: s.model,
             saved = s,
-            online = match != null,
+            online = online,
+            checking = !online && s.id !in checks,
         )
     }
     val others = tvs.filter { it.id !in used }.sortedBy { it.name.lowercase() }.map { tv ->

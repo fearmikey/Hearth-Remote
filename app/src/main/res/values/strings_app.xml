@@ -6,15 +6,20 @@
     <string name="home_on_network">On this network</string>
     <string name="home_scanning">Looking for Apple TVs on this network…</string>
     <string name="home_scan_again">Scan again</string>
+    <string name="home_refresh">Refresh</string>
+    <string name="home_pair_new">Pair new Apple TV</string>
+    <string name="pair_new_pick">Tap the Apple TV you want to pair.</string>
+    <string name="pair_new_none">No new Apple TVs found. Make sure the TV is on and on the same Wi-Fi as this phone. If it\'s on another network segment (VLAN), use Add by address.</string>
     <string name="home_add_by_address">Add by address</string>
     <string name="home_online">Online</string>
+    <string name="home_checking">Checking…</string>
     <string name="home_offline">Offline</string>
     <string name="home_not_seen">Not seen</string>
     <string name="home_added_by_address">Added by address</string>
     <string name="home_paired">Paired</string>
     <string name="home_not_paired">Not paired</string>
-    <string name="home_empty_title">No Apple TVs found yet</string>
-    <string name="home_empty_body">Make sure the Apple TV is on and connected to the same Wi-Fi as this phone. If your TV is on another network segment (VLAN) that doesn\'t pass mDNS, use Add by address.</string>
+    <string name="home_empty_title">No Apple TVs yet</string>
+    <string name="home_empty_body">Tap Pair new Apple TV to find the ones on your Wi-Fi.</string>
 
     <!-- Setup guide (onboarding) -->
     <string name="setup_title">Setup guide</string>
@@ -41,9 +46,9 @@
     <string name="onboarding_notifications_settings_hint">Android won\'t ask again. Open the app\'s notification settings to allow them.</string>
     <string name="onboarding_ready_title">You\'re ready</string>
     <string name="onboarding_ready_wifi_title">Same Wi-Fi as the TV</string>
-    <string name="onboarding_ready_wifi_body">The app finds TVs on the same Wi-Fi. If your TV is on another network segment (VLAN), use Add by address with its IP address.</string>
+    <string name="onboarding_ready_wifi_body">The app finds TVs on the same Wi-Fi. If your TV is on another network segment (VLAN), choose Add by address on the pairing screen.</string>
     <string name="onboarding_ready_pair_title">Pair with a PIN</string>
-    <string name="onboarding_ready_pair_body">Tap your TV in the list. It shows a 4-digit PIN; type it on this phone. Paired phones appear on the TV under Settings → Remotes and Devices.</string>
+    <string name="onboarding_ready_pair_body">Tap Pair new Apple TV, then your TV. It shows a 4-digit PIN; type it on this phone. Paired phones appear on the TV under Settings → Remotes and Devices.</string>
 
     <!-- Add by address -->
     <string name="add_help">For TVs that discovery can\'t see, e.g. on another VLAN. Ports can stay empty.</string>

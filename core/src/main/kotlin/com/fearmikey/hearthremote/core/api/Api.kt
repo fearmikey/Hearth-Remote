@@ -188,4 +188,11 @@ object HearthCore {
     /** Turns resolved mDNS records into devices (merges companion + airplay of one box). Owned by discovery/. */
     fun mergeRecords(records: List<ServiceRecord>): List<AppleTv> =
         com.fearmikey.hearthremote.core.discovery.RecordMerger.merge(records)
+
+    /**
+     * Asks [host] directly for its Companion and AirPlay services (current ports and TXT records),
+     * without multicast. Blocking, up to 1.5 s; empty when it doesn't answer.
+     */
+    fun queryServices(host: String): List<ServiceRecord> =
+        com.fearmikey.hearthremote.core.discovery.UnicastDnsSd.query(host)
 }

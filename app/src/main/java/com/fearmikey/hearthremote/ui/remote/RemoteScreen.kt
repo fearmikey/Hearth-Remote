@@ -24,10 +24,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.fearmikey.hearthremote.remote.SwitchAction
 import com.fearmikey.hearthremote.remote.SwitcherItem
-import com.fearmikey.hearthremote.remote.TvAvailability
 import com.fearmikey.hearthremote.remote.showSwitcher
 import com.fearmikey.hearthremote.remote.switchAction
 import com.fearmikey.hearthremote.remote.switcherItems
+import com.fearmikey.hearthremote.ui.common.AvailabilityChip
 import com.fearmikey.hearthremote.ui.common.StatusChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -482,11 +482,7 @@ private fun TvSwitcherMenu(expanded: Boolean, items: List<SwitcherItem>, onDismi
                             overflow = TextOverflow.Ellipsis,
                         )
                         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            when (item.availability) {
-                                TvAvailability.ONLINE -> StatusChip(stringResource(R.string.home_online), StatusColors.ok)
-                                TvAvailability.OFFLINE -> StatusChip(stringResource(R.string.home_offline), StatusColors.idle)
-                                TvAvailability.NOT_SEEN -> StatusChip(stringResource(R.string.home_not_seen), StatusColors.idle)
-                            }
+                            AvailabilityChip(item.availability)
                             if (!item.paired) StatusChip(stringResource(R.string.home_not_paired), MaterialTheme.colorScheme.tertiary)
                         }
                     }
