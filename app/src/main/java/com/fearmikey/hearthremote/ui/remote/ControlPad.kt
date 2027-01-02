@@ -56,7 +56,7 @@ import kotlin.math.abs
 
 /**
  * Touchpad. [SwipeMode.TOUCH]: once a finger moves past the touch slop, its travel goes to [onSwipe],
- * which moves a touch on the TV's pad (see TouchGlide). [SwipeMode.ARROWS]: one arrow press per swipe.
+ * which presses an arrow for each bit of distance (see SwipeSteps). [SwipeMode.ARROWS]: one arrow press per swipe.
  * A short touch that doesn't move is a tap: SELECT.
  */
 @Composable
@@ -111,7 +111,7 @@ fun Touchpad(
                             ch.consume()
                             if (!ch.pressed) {
                                 when {
-                                    streaming -> Unit // released below
+                                    streaming -> Unit // already sent while moving
                                     isTap(dx, dy, ch.uptimeMillis - t0, slop) -> onSelect()
                                     swipeMode == SwipeMode.ARROWS -> classifySwipe(dx, dy, slop * 2)?.let(onArrow)
                                 }
@@ -120,8 +120,6 @@ fun Touchpad(
                             finger = ch.position
                         }
                     } finally {
-                        // Also when the gesture is cancelled: the TV must never keep a finger on its pad.
-                        if (streaming) onSwipe(SwipeInput.Release)
                         finger = null
                     }
                 }

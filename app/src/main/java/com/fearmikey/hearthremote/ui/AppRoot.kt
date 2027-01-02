@@ -17,8 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
@@ -45,6 +45,8 @@ import com.fearmikey.hearthremote.ui.settings.SettingsScreen
 import com.fearmikey.hearthremote.ui.setup.OnboardingScreen
 import com.fearmikey.hearthremote.ui.setup.rememberLocalNetworkAccess
 import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewHost
+import com.fearmikey.hearthremote.ui.whatsnew.WhatsNewPolicy
+import com.fearmikey.hearthremote.ui.whatsnew.appVersion
 
 /** Routes of the tiny back stack: "home", "add", "settings", "setup", "pair:<id>", "pairnp:<id>", "remote:<id>". */
 private object Routes {
@@ -121,9 +123,12 @@ fun AppRoot(launchDeviceId: String? = null, onLaunchHandled: () -> Unit = {}) {
     // First launch: the full-screen setup guide instead of home; Back on its first page leaves the app.
     val settings by LocalContext.current.appContainer.store.settings.collectAsState()
     if (!settings.setupGuideShown) {
-        val store = LocalContext.current.appContainer.store
+        val context = LocalContext.current
+        val store = context.appContainer.store
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            OnboardingScreen(firstRun = true, onDone = { store.updateSettings { it.copy(setupGuideShown = true) } })
+            OnboardingScreen(firstRun = true, onDone = {
+                store.updateSettings { WhatsNewPolicy.setupFinished(it, store.devices.value.isNotEmpty(), context.appVersion()) }
+            })
         }
         return
     }

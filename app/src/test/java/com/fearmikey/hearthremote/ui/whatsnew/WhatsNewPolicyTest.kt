@@ -233,4 +233,14 @@ class WhatsNewPolicyTest {
         assertFalse(WhatsNew.isSilent("0.0.1"))
         assertNull(WhatsNew.entryFor("0.0.1"))
     }
+
+    @Test
+    fun finishingSetupOnAFreshInstallShowsNoPopup() {
+        val done = WhatsNewPolicy.setupFinished(AppSettings(), hasSavedDevices = false, version = v020)
+        assertTrue(done.setupGuideShown)
+        assertEquals(2, done.lastSeenVersionCode)
+        // An update that still has the guide open keeps its popup.
+        assertEquals(1, WhatsNewPolicy.setupFinished(AppSettings(lastSeenVersionCode = 1), false, v020).lastSeenVersionCode)
+        assertEquals(0, WhatsNewPolicy.setupFinished(AppSettings(), true, v020).lastSeenVersionCode)
+    }
 }

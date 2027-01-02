@@ -6,6 +6,13 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+### Changed
+- **Touchpad Swipe Settings Renamed:** Settings → Touchpad swipes now offers "By distance" (was Touch) and "One step" (was Arrows). <!-- whatsnew: skip -->
+
+### Fixed
+- **Reliable Touchpad:** Swipes no longer move the TV at random or in the opposite direction. The touchpad now sends arrow presses: the farther you swipe, the more steps the TV moves. <!-- whatsnew: headline -->
+- The "What's new" popup no longer appears right after setup on a new install.
+
 ## [0.2.2] - 2027-01-01
 
 ### Changed

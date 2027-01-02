@@ -146,30 +146,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     val deviceId: String? get() = sessions.deviceId
 
     private var textJob: Job? = null
-    private val glide = TouchGlide()
-    private val glideWake = Channel<Unit>(Channel.CONFLATED)
+    private val swipeSteps = SwipeSteps()
 
     init {
-        // One loop moves the finger on the TV's pad: events go out in order, paced in real time.
-        // Everything runs on the main thread, so the glide needs no locking.
-        viewModelScope.launch {
-            var reported = false
-            for (wake in glideWake) {
-                while (glide.active) {
-                    val t = glide.tick(SystemClock.uptimeMillis())
-                    val r = remote.value
-                    if (t != null && r != null) try {
-                        r.touch(t.phase, t.x, t.y, t.atMs * 1_000_000)
-                        reported = false
-                    } catch (e: Throwable) {
-                        if (e is CancellationException) throw e
-                        if (!reported) _errors.tryEmit(classifyError(e))
-                        reported = true
-                    }
-                    delay(TouchGlide.TICK_MS)
-                }
-            }
-        }
         // Volume slider: the TV's level feeds the stepper; one loop sends its presses in order.
         // Everything runs on the main thread, so the stepper needs no locking.
         viewModelScope.launch {
@@ -313,14 +292,13 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A finger on the touchpad; [glide] turns it into paced touch events for the TV. */
+    /** A finger on the touchpad; [swipeSteps] turns its travel into arrow presses. */
     fun swipe(input: SwipeInput) {
-        when (input) {
-            is SwipeInput.Begin -> glide.begin(input.dxDp, input.dyDp, input.unitsPerDp, SystemClock.uptimeMillis())
-            is SwipeInput.Drag -> glide.drag(input.dxDp, input.dyDp)
-            SwipeInput.Release -> glide.release()
+        val keys = when (input) {
+            is SwipeInput.Begin -> swipeSteps.begin(input.dxDp, input.dyDp, input.unitsPerDp)
+            is SwipeInput.Drag -> swipeSteps.drag(input.dxDp, input.dyDp)
         }
-        glideWake.trySend(Unit)
+        keys.forEach { press(it) }
     }
 
     /**
