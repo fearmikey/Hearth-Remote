@@ -18,9 +18,9 @@ Repo: https://github.com/fearmikey/Hearth-Remote.git
 Binaries: https://github.com/fearmikey/Hearth-Remote/releases/download/v%v/HearthRemote-%v.apk
 
 Builds:
-  - versionName: 0.2.2
-    versionCode: 4
-    commit: 9c220670139ce3cc8e3d02d43c0cf39adef388fc
+  - versionName: 0.2.3
+    versionCode: 5
+    commit: 55521d15b822ebf24f39fb9aebc00bf381d8d596
     subdir: app
     sudo:
       - apt-get update
@@ -35,5 +35,5 @@ AllowedAPKSigningKeys: 18bf875f2b1905755f0a4bfb81f63494090e2933b719258b624dd285b
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 0.2.2
-CurrentVersionCode: 4
+CurrentVersion: 0.2.3
+CurrentVersionCode: 5
