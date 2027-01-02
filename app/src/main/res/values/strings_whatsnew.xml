@@ -12,6 +12,10 @@
     <string name="whats_new_version_header">Version %1$s</string>
     <!-- %1$s: comma-separated older version names not listed; %2$s: the "See all changes" button label. -->
     <string name="whats_new_earlier_versions">Earlier updates (%1$s) are under “%2$s”.</string>
+    <!-- whatsnew:begin 0.2.3 -->
+    <string name="whats_new_023_reliable_title">Reliable touchpad</string>
+    <string name="whats_new_023_reliable_desc">Swipes no longer move the TV at random or backward. The farther you swipe, the more steps it moves.</string>
+    <!-- whatsnew:end 0.2.3 -->
     <!-- whatsnew:begin 0.2.2 -->
     <string name="whats_new_022_steadier_title">Steadier touchpad</string>
     <string name="whats_new_022_steadier_desc">The same swipe always moves the TV by about the same amount, and long swipes keep their direction.</string>

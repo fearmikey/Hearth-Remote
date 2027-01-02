@@ -1,0 +1,3 @@
+• Reliable touchpad: swipes no longer move the TV at random or backward. The farther you swipe, the more steps it moves
+• Settings → Touchpad swipes: "By distance" (was Touch) and "One step" (was Arrows)
+• "What's new" no longer appears right after setup on a new install

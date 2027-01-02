@@ -59,6 +59,14 @@ object WhatsNew {
     const val MAX_VERSIONS_SHOWN = 2
 
     val entries: List<WhatsNewEntry> = listOf(
+        // whatsnew:begin 0.2.3
+        WhatsNewEntry(
+            versionName = "0.2.3",
+            items = listOf(
+                WhatsNewItem(Icons.Filled.TouchApp, R.string.whats_new_023_reliable_title, R.string.whats_new_023_reliable_desc),
+            ),
+        ),
+        // whatsnew:end 0.2.3
         // whatsnew:begin 0.2.2
         WhatsNewEntry(
             versionName = "0.2.2",
