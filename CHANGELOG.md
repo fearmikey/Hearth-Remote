@@ -6,6 +6,9 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+### Changed
+- **Swipes Send Arrows By Default:** Each touchpad swipe now moves one step in its direction. Updating switches everyone to this once; to go back to touch movements, choose Settings → Touchpad swipes → Touch.
+
 ## [0.2.2] - 2027-01-01
 
 ### Changed

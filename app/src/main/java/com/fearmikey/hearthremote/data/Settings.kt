@@ -29,7 +29,7 @@ data class AppSettings(
     val keepScreenOn: Boolean = true,
     /** Play/pause, skip and TV volume from a notification and the lock screen while a TV is connected. */
     val notificationRemote: Boolean = true,
-    val swipeMode: SwipeMode = SwipeMode.TOUCH,
+    val swipeMode: SwipeMode = SwipeMode.ARROWS,
     val touchSensitivity: TouchSensitivity = TouchSensitivity.MEDIUM,
     val padMode: PadMode = PadMode.TOUCHPAD,
     /** The first-run setup guide was shown (it opens by itself only once). */
@@ -63,7 +63,11 @@ object SettingsCodec {
     const val VOLUME_KEYS = P + "volume_keys"
     const val KEEP_ON = P + "keep_screen_on"
     const val NOTIFICATION_REMOTE = P + "notification_remote"
-    const val SWIPE = P + "swipe_mode"
+    /**
+     * Was "swipe_mode" up to 0.2.2, when TOUCH was the default. Every settings change stores all
+     * values, so a stored TOUCH there is mostly the old default, not a choice: it is ignored.
+     */
+    const val SWIPE = P + "swipe_mode_2"
     const val PAD = P + "pad_mode"
     const val TOUCH_SENS = P + "touch_sensitivity"
     const val SETUP_SHOWN = P + "setup_guide_shown"

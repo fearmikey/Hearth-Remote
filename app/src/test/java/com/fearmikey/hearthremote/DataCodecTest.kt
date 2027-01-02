@@ -19,7 +19,7 @@ class DataCodecTest {
     fun settingsRoundTrip() {
         val s = AppSettings(
             themeMode = ThemeMode.DARK, dynamicColor = false, pureBlack = true, haptics = false,
-            volumeKeys = false, keepScreenOn = false, notificationRemote = false, swipeMode = SwipeMode.ARROWS, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
+            volumeKeys = false, keepScreenOn = false, notificationRemote = false, swipeMode = SwipeMode.TOUCH, padMode = PadMode.DPAD, touchSensitivity = TouchSensitivity.LOW,
             setupGuideShown = true, setupBannerDismissed = true, nowPlayingHintDismissed = true, pinHintDismissed = true, appIcons = true, showDemoDevice = false,
             lastSeenVersionCode = 7, lastSeenVersionName = "0.4.1",
         )
@@ -38,6 +38,13 @@ class DataCodecTest {
     }
 
     @Test
+    fun touchStoredAsTheOldDefaultBecomesArrowsButANewChoiceStays() {
+        assertEquals(SwipeMode.ARROWS, SettingsCodec.decode(mapOf("setting.swipe_mode" to "TOUCH")).swipeMode)
+        val chosen = mapOf("setting.swipe_mode" to "TOUCH") + SettingsCodec.encode(AppSettings(swipeMode = SwipeMode.TOUCH))
+        assertEquals(SwipeMode.TOUCH, SettingsCodec.decode(chosen).swipeMode)
+    }
+
+    @Test
     fun settingsDefaultsAreTheDocumentedOnes() {
         val d = AppSettings()
         assertEquals(ThemeMode.SYSTEM, d.themeMode)
@@ -46,7 +53,7 @@ class DataCodecTest {
         assertTrue(d.dynamicColor)
         assertFalse(d.pureBlack)
         assertFalse(d.appIcons)
-        assertEquals(SwipeMode.TOUCH, d.swipeMode)
+        assertEquals(SwipeMode.ARROWS, d.swipeMode)
         assertEquals(PadMode.TOUCHPAD, d.padMode)
         assertEquals(TouchSensitivity.MEDIUM, d.touchSensitivity)
     }
