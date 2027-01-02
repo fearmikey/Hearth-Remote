@@ -6,6 +6,8 @@ Conventions: every bullet under Added and Changed starts with a short bold title
 
 ## [Unreleased]
 
+## [0.2.3] - 2027-01-01
+
 ### Changed
 - **Touchpad Swipe Settings Renamed:** Settings → Touchpad swipes now offers "By distance" (was Touch) and "One step" (was Arrows). <!-- whatsnew: skip -->
 
