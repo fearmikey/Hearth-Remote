@@ -97,4 +97,13 @@ object WhatsNewPolicy {
     /** [settings] with [version] stored as seen (code for same/downgrade checks, name for the skipped-version range). */
     fun recorded(settings: AppSettings, version: AppVersion): AppSettings =
         settings.copy(lastSeenVersionCode = version.code, lastSeenVersionName = version.name)
+
+    /**
+     * The first-run guide was finished. Without a saved TV or a stored version this is a fresh install:
+     * record [version] now, or the closed guide would make it look like an update ([isExistingInstall]).
+     */
+    fun setupFinished(settings: AppSettings, hasSavedDevices: Boolean, version: AppVersion): AppSettings {
+        val fresh = lastSeen(settings).first == null && !isExistingInstall(settings, hasSavedDevices)
+        return (if (fresh) recorded(settings, version) else settings).copy(setupGuideShown = true)
+    }
 }

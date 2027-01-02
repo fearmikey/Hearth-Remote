@@ -4,6 +4,7 @@ package com.fearmikey.hearthremote.data
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** What a swipe on the touchpad sends: live touch events (like the Siri Remote) or one arrow press. */
+/** TOUCH: farther swipes move more steps. ARROWS: one step per swipe. (Names are stored; don't rename.) */
 enum class SwipeMode { TOUCH, ARROWS }
 
 /**
